@@ -4053,6 +4053,24 @@ body .ant-drawer .ant-drawer-mask {
   body .ant-drawer .ant-drawer-content { background: var(--glass-solid); }
 }
 
+input:-webkit-autofill {
+  -webkit-background-clip: text !important;
+  background-clip: text !important;
+  -webkit-text-fill-color: var(--color-text);
+}
+
+input:-internal-autofill-previewed,
+input:-internal-autofill-selected {
+  -webkit-background-clip: text !important;
+  background-clip: text !important;
+  -webkit-text-fill-color: var(--color-text);
+}
+
+.secret-input .ant-input-affix-wrapper > input.ant-input:-webkit-autofill {
+  -webkit-box-shadow: 0 0 0 1000px var(--secret-input-bg) inset !important;
+  box-shadow: 0 0 0 1000px var(--secret-input-bg) inset !important;
+}
+
 /* ===== SecretInput（密文输入）眼睛钮 =====
    掩码层 / 透明文字等成像由组件内联完成，这里只管眼睛钮的形态与悬停。 */
 .secret-input__eye {

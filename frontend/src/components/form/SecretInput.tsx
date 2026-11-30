@@ -67,7 +67,17 @@ export function SecretInput(props: SecretInputProps): ReactNode {
   }
 
   return (
-    <span className={className} style={{ ...style, position: 'relative', display: 'block' }}>
+    <span
+      className={className ? `secret-input ${className}` : 'secret-input'}
+      style={
+        {
+          ...style,
+          position: 'relative',
+          display: 'block',
+          '--secret-input-bg': token.colorBgContainer,
+        } as CSSProperties
+      }
+    >
       <Input
         ref={inputRef}
         value={val}
@@ -81,6 +91,7 @@ export function SecretInput(props: SecretInputProps): ReactNode {
           input: {
             fontFamily: 'var(--font-mono)',
             color: visible ? undefined : 'transparent',
+            WebkitTextFillColor: visible ? undefined : 'transparent',
             caretColor: 'var(--color-text)',
           },
         }}
