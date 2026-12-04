@@ -12,10 +12,14 @@ const THEME_KEY = 'goduck.theme'
 
 function initialTheme(): ThemeMode {
   try {
-    return localStorage.getItem(THEME_KEY) === 'dark' ? 'dark' : 'light'
+    const stored = localStorage.getItem(THEME_KEY)
+    if (stored === 'light' || stored === 'dark') return stored
   } catch {
-    return 'light'
+    /* 存储不可用：跟随系统 */
   }
+  // 未显式选择过：跟随系统深浅色（App 壳经 ArkWeb darkMode=Auto 透传系统
+  // prefers-color-scheme；浏览器首次访问同样按系统呈现）
+  return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
 }
 
 function applyTheme(mode: ThemeMode): void {

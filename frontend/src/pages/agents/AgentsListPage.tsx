@@ -14,6 +14,7 @@ import { EmptyState, ErrorState, PageLoading } from '@/components/feedback/state
 import { AgentTopologyHover } from '@/features/topology/AgentTopologyHover'
 import { formatRelative, shortId } from '@/lib/format'
 import { toastSuccess } from '@/lib/antdStatic'
+import { IS_APP } from '@/lib/appEnv'
 import type { AgentOut } from '@/types'
 
 const STATUS_TAG: Record<string, { color: string; text: string }> = {
@@ -79,8 +80,8 @@ export function AgentsListPage(): ReactNode {
       key: 'name',
       render: (v: string, r) => (
         <AgentTopologyHover id={r.id}>
-          {/* 非管理员不进编辑器：名称只读展示（架构预览走悬浮卡） */}
-          {isManager ? (
+          {/* 非管理员 / App 端不进编辑器：名称只读展示（架构预览走悬浮卡） */}
+          {isManager && !IS_APP ? (
             <a onClick={() => navigate(`/agents/${r.id}`)}>{v}</a>
           ) : (
             <span style={{ fontWeight: 600 }}>{v}</span>
@@ -129,8 +130,9 @@ export function AgentsListPage(): ReactNode {
     },
     { title: '更新', dataIndex: 'updated_at', key: 'updated_at', width: 140, render: formatRelative },
   ]
-  // 操作列仅管理员渲染（编辑/导出/归档/删除整列对普通用户隐藏）
-  if (isManager) {
+  // 操作列仅管理员且非 App 端渲染（编辑/导出/归档/删除整列对普通用户与
+  // App 端隐藏——App 定位只读使用面，管理操作走浏览器）
+  if (isManager && !IS_APP) {
     columns.push({
       title: '操作',
       key: 'actions',
@@ -157,12 +159,15 @@ export function AgentsListPage(): ReactNode {
     })
   }
 
+  // App 端（窄屏）表格收窄：仅保留 名称/状态/用途，避免列挤压竖排
+  const shownColumns = IS_APP ? columns.filter((c) => c.key === 'name' || c.key === 'status' || c.key === 'kind') : columns
+
   return (
     <PageContainer
       title="智能体列表"
       subtitle="搭建 / 迭代个人智能体；更新即替换，配置历史可还原"
       extra={
-        isManager ? (
+        isManager && !IS_APP ? (
           <Button type="primary" icon={<Plus size={16} />} onClick={() => navigate('/agents/new')}>
             新建智能体
           </Button>
@@ -189,12 +194,14 @@ export function AgentsListPage(): ReactNode {
           <EmptyState
             title="暂无智能体"
             description={
-              isManager
-                ? '新建一个智能体，配置 system_prompt / 工具 / 子代理'
-                : '暂无可用智能体，请联系管理员创建'
+              IS_APP
+                ? 'App 端专注会话使用，智能体的创建与配置请在浏览器中完成'
+                : isManager
+                  ? '新建一个智能体，配置 system_prompt / 工具 / 子代理'
+                  : '暂无可用智能体，请联系管理员创建'
             }
             extra={
-              isManager ? (
+              isManager && !IS_APP ? (
                 <Button type="primary" icon={<Plus size={16} />} onClick={() => navigate('/agents/new')}>
                   新建智能体
                 </Button>
@@ -203,7 +210,7 @@ export function AgentsListPage(): ReactNode {
           />
         )
       ) : (
-        <Table<AgentOut> rowKey="id" columns={columns} dataSource={rows} pagination={false} size="middle" />
+        <Table<AgentOut> rowKey="id" columns={shownColumns} dataSource={rows} pagination={false} size="middle" />
       )}
     </PageContainer>
   )

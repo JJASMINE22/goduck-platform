@@ -1,0 +1,73 @@
+# Goduck 鸿蒙端（ArkWeb 壳）
+
+加载平台 nginx 同源入口的 WebView 壳应用：前端 + `/api` 同源，SSE 流式对话、WS 语音、cookie 会话、附件上传均走 ArkWeb（Chromium 内核）原生浏览器行为，壳层不干预前端主题与功能逻辑。
+
+## 环境与工具链
+
+- DevEco Studio（含 SDK；本机安装路径见 IDE 实际位置）
+- 目标设备：HarmonyOS NEXT 手机（Pura X），开发者模式 + USB 调试已开启
+
+## 构建 / 安装到手机（推荐走 IDE）
+
+1. DevEco Studio → Open → 选择本目录 `mobile/harmony`
+2. 首次打开：File → Project Structure → Signing Configs → 勾选 *Automatically generate signature* 并登录华为账号（自动注册本机设备）
+3. USB 连接手机，工具栏选择设备后点 **Run**：编译 → 签名 → 安装 → 拉起
+
+## 服务地址配置（凭据纪律）
+
+**仓库零明文地址**（开源纪律，对齐项目 `.env` 约定）：App 首次启动出现引导面板，由使用者输入服务地址，**仅持久化到设备本机（preferences），不进入任何提交内容**。连不上时在错误卡片点“更改服务地址”可随时切换。
+
+地址来源二选一（要求单一 origin 同源提供 `/` 前端与 `/api` 后端代理，即平台 nginx 入口）：
+
+| 场景 | 取值形态 |
+|---|---|
+| 内网 | `http://<内网 nginx 地址>:80`（手机与服务器同网段） |
+| 公网 / 内外网通用 | `https://<ddnsto 域名>`（隧道目标须指向 nginx :80——后端 `/api` 仅由 nginx 代理提供，未单独穿透） |
+
+ddnsto 隧道域名内外网均可解析使用，配置后即实现**非内网环境正常使用**（SSE/WS 经隧道中继，真机验证见下）。
+
+生产 nginx 全站 basic auth：凭据在 App 内录入一次后仅保存在设备本机（preferences，随卸载清除），后续请求由壳层自动代答。
+
+## 命令行构建（可选，用于 CI/脚本）
+
+```powershell
+cd mobile/harmony
+& "<DevEco Studio>\tools\ohpm\bin\ohpm.bat" install --all
+& "<DevEco Studio>\tools\hvigor\bin\hvigorw.bat" assembleHap --mode module -p product=default -p buildMode=debug
+```
+
+产物：`entry/build/default/outputs/default/*.hap`（CLI 构建不带签名，安装仍需 IDE 自动签名或 hdc 侧签名；如报 `spawn java ENOENT`，把 IDE 自带 JBR `<DevEco Studio>\jbr\bin` 加入 PATH）。
+
+## 图标再生成
+
+图标由项目 logo（`frontend/public/assistant_logo.png`）生成：前景 = 小黄鸭 65% 居中（保留贴纸描边），背景 = 品牌蓝 `#1A73E8`，启动图标同源合成。修改 logo 后重跑：
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File mobile\harmony\tools\make_icons.ps1
+```
+
+## 功能清单（当前）
+
+- 首启服务地址引导 + 本机持久化（错误卡片可改址）
+- App 模式标记注入（`window.__GODUCK_APP__`，document-start 先行业务 bundle）：前端进入 App 展示面——Qwen 式会话排版（无头像/气泡顶满/无彩色边框）、阅读缺省简洁（工具链不展示）、智能体管理面只读
+- 主题跟随系统（darkMode=Auto 透传 prefers-color-scheme + 壳层暗色资源；解决深色系统下上下端色差）
+- 全屏 ArkWeb 加载平台入口，加载进度浮层（进度环 + 百分比）
+- 主帧加载失败 → 错误卡片 + 一键重试 / 更改地址（弱网自恢复）
+- nginx basic auth 凭据代答 + 本机持久化（ArkWeb 不跨请求缓存凭据，壳层对每个 401 挑战同步静默重放；冷启动免输入，凭据失效自动转对话框重新录入，换服务地址自动作废旧凭据）
+- 附件上传（onShowFileSelector → 系统文档选择器，取消安全回传）
+- 返回键：页面历史回退，无历史时双击退出（Toast 提示）
+- ArkWeb DevTools 调试口常开（DevEco / hdc 可附加页面检查器）
+
+## 真机验证清单（里程碑 3）
+
+1. 首启配置：输入内网地址与 ddnsto 域名各验证一次（内外网各测一遍）
+2. 登录（basic auth 对话框 → 平台登录页 → cookie 持久化，冷启动免登）
+3. SSE 流式对话：打字机输出连续、息屏/切后台回来不断流（前端 Last-Event-ID 重挂）；**重点在 ddnsto 域名下复测**（隧道对长连接的中继表现）
+4. 附件上传：会话内选择文件发送，解析与引用正常
+5. 弱网重试：飞行模式开/关后点错误卡片重载
+
+## 未做（后续迭代）
+
+- 附件下载（onDownloadStart → 系统下载/分享）
+- 多服务地址管理（当前：单地址 + 随时改址）
+- 推送通知（需 AGC Push 服务）

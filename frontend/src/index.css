@@ -5648,3 +5648,63 @@ body .ant-select-dropdown .ant-select-item-option-active:not(.ant-select-item-op
   }
 }
 
+/* ============================================================
+   App 壳模式（html[data-app]，鸿蒙 ArkWeb 注入标记）—— 移动端专项。
+   全部规则经 data-app 限定：浏览器/桌面布局零影响。
+   - 触屏点按去蓝色高亮（tap-highlight 透明——移动浏览器同样受益）
+   - 会话流（参考 Qwen App）：无头像、回合近乎顶满、气泡去彩色辉光描边，
+     仅以背景色区分用户/智能体；角色 Tag 与回合导航浮钮不渲染
+   - 竖排字兜底：窄容器长词按词断行，不折成单字竖排
+   ============================================================ */
+html {
+  -webkit-tap-highlight-color: transparent;
+}
+html[data-app] body {
+  touch-action: manipulation;
+}
+html[data-app] .chat-avatar {
+  display: none;
+}
+html[data-app] .msg-in {
+  gap: 0;
+}
+html[data-app] .msg-turn {
+  max-width: 100%;
+}
+html[data-app] .chat-bubble {
+  border: none;
+  border-radius: 14px;
+  box-shadow: none;
+  animation: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+html[data-app] .chat-bubble:hover {
+  border-color: transparent;
+  box-shadow: none;
+}
+html[data-app] .chat-bubble--user {
+  background: var(--color-primary-bg);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+html[data-app] .chat-bubble--agent {
+  background: var(--color-bg-elevated);
+}
+html[data-app] .msg-in:nth-last-child(-n + 8) .chat-bubble {
+  animation: none;
+}
+html[data-app] .chat-bubble .ant-tag {
+  display: none;
+}
+html[data-app] .turn-rail-dock {
+  display: none;
+}
+html[data-app] .gd-md,
+html[data-app] .chat-bubble,
+html[data-app] .chat-thinking__body,
+html[data-app] .chat-thinking__md {
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+

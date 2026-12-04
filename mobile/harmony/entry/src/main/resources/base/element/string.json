@@ -1,0 +1,16 @@
+{
+  "string": [
+    {
+      "name": "module_desc",
+      "value": "Goduck 平台鸿蒙端入口模块"
+    },
+    {
+      "name": "EntryAbility_desc",
+      "value": "Goduck 平台应用主入口"
+    },
+    {
+      "name": "EntryAbility_label",
+      "value": "Goduck"
+    }
+  ]
+}

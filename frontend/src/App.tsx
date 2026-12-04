@@ -10,7 +10,7 @@ import { antdLocale, createAntdTheme } from '@/styles/theme'
 import { setStaticFns } from '@/lib/antdStatic'
 import { QueryProvider } from '@/hooks/QueryProvider'
 import { useThemeStore } from '@/store/themeStore'
-import { RequireAuth, RequireManager } from '@/components/routing/guards'
+import { RequireAuth, RequireManager, BlockInApp } from '@/components/routing/guards'
 import { AppShell } from '@/components/layout/AppShell'
 import { LoginPage } from '@/pages/auth/LoginPage'
 import { ProfilePage } from '@/pages/profile/ProfilePage'
@@ -45,9 +45,10 @@ function AppRoot(): ReactNode {
       <Route element={<RequireAuth><AppShell /></RequireAuth>}>
         <Route index element={<Navigate to="/agents" replace />} />
         <Route path="/agents" element={<AgentsListPage />} />
-        {/* 编辑器为管理员专属：非管理员仍可在列表页悬浮预览架构 */}
-        <Route path="/agents/new" element={<RequireManager><AgentEditorPage /></RequireManager>} />
-        <Route path="/agents/:id" element={<RequireManager><AgentEditorPage /></RequireManager>} />
+        {/* 编辑器为管理员专属：非管理员仍可在列表页悬浮预览架构。
+            App 壳一律拦截（BlockInApp 外层兜底 URL 直达，入口按钮同步隐藏） */}
+        <Route path="/agents/new" element={<BlockInApp><RequireManager><AgentEditorPage /></RequireManager></BlockInApp>} />
+        <Route path="/agents/:id" element={<BlockInApp><RequireManager><AgentEditorPage /></RequireManager></BlockInApp>} />
         <Route path="/sessions" element={<SessionsListPage />} />
         <Route path="/sessions/:id" element={<ChatPage />} />
         <Route path="/cron" element={<CronJobsPage />} />

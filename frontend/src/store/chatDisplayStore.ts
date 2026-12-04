@@ -10,6 +10,7 @@
     工具卡数据仍在 store，切回详细即显影），回撤时间窗（removeTurn 的
     createdAt 过滤）等存储层语义不受影响。 */
 import { create } from 'zustand'
+import { IS_APP } from '@/lib/appEnv'
 
 export type ChatDisplayMode = 'concise' | 'detailed'
 
@@ -17,10 +18,13 @@ const DISPLAY_KEY = 'goduck.chatDisplay'
 
 function initialMode(): ChatDisplayMode {
   try {
-    return localStorage.getItem(DISPLAY_KEY) === 'concise' ? 'concise' : 'detailed'
+    const stored = localStorage.getItem(DISPLAY_KEY)
+    if (stored === 'concise' || stored === 'detailed') return stored
   } catch {
-    return 'detailed'
+    /* 存储不可用：按环境缺省 */
   }
+  // App 壳（手机屏）缺省简洁：工具链观测卡不进时间线；显式选择过则尊重
+  return IS_APP ? 'concise' : 'detailed'
 }
 
 const init = initialMode()

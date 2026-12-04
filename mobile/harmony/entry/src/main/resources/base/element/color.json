@@ -1,0 +1,48 @@
+{
+  "color": [
+    {
+      "name": "start_window_background",
+      "value": "#FFFFFF"
+    },
+    {
+      "name": "page_background",
+      "value": "#FFFFFF"
+    },
+    {
+      "name": "surface",
+      "value": "#FFFFFF"
+    },
+    {
+      "name": "brand",
+      "value": "#1A73E8"
+    },
+    {
+      "name": "fill_input",
+      "value": "#F2F3F5"
+    },
+    {
+      "name": "border",
+      "value": "#E5E6EB"
+    },
+    {
+      "name": "fill_button",
+      "value": "#F2F3F5"
+    },
+    {
+      "name": "text_primary",
+      "value": "#1F2329"
+    },
+    {
+      "name": "text_secondary",
+      "value": "#86909C"
+    },
+    {
+      "name": "text_hint",
+      "value": "#C0C6CF"
+    },
+    {
+      "name": "shadow",
+      "value": "#14000000"
+    }
+  ]
+}
