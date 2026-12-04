@@ -19,6 +19,7 @@ import { Sidebar } from './Sidebar'
 import { Topbar } from './Topbar'
 import { ErrorBoundary } from '@/components/feedback/ErrorBoundary'
 import { BREAKPOINTS, useMediaQuery } from '@/hooks/useMediaQuery'
+import { IS_APP } from '@/lib/appEnv'
 
 const { Sider, Header, Content } = Layout
 
@@ -43,13 +44,14 @@ function CompactNav(): ReactNode {
       <Drawer
         className="app-drawer-sider"
         placement="left"
-        width={288}
+        /* App 端：图标轨窄卡（仅图标无文字，logo 缩小）；web 紧凑屏保持全宽列表 */
+        width={IS_APP ? 80 : 288}
         open={open}
         onClose={() => setOpen(false)}
         closable={false}
         styles={{ body: { padding: 0 } }}
       >
-        <Sidebar onNavigate={() => setOpen(false)} onCloseDrawer={() => setOpen(false)} />
+        <Sidebar collapsed={IS_APP} onNavigate={() => setOpen(false)} onCloseDrawer={() => setOpen(false)} />
       </Drawer>
     </>
   )

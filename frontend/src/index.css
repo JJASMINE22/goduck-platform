@@ -4053,17 +4053,15 @@ body .ant-drawer .ant-drawer-mask {
   body .ant-drawer .ant-drawer-content { background: var(--glass-solid); }
 }
 
-input:-webkit-autofill {
-  -webkit-background-clip: text !important;
-  background-clip: text !important;
-  -webkit-text-fill-color: var(--color-text);
-}
-
+/* 浏览器自动填充：内嵌千像素实底整体盖掉 Chromium 强制淡蓝底（不再依赖
+   background-clip:text 裁字形——ArkWeb/移动端实测会出现字形发灰），文字色
+   显式钉到正文色，保证输入内容恒比占位提示醒目 */
+input:-webkit-autofill,
 input:-internal-autofill-previewed,
 input:-internal-autofill-selected {
-  -webkit-background-clip: text !important;
-  background-clip: text !important;
-  -webkit-text-fill-color: var(--color-text);
+  -webkit-box-shadow: 0 0 0 1000px var(--color-bg-elevated) inset !important;
+  box-shadow: 0 0 0 1000px var(--color-bg-elevated) inset !important;
+  -webkit-text-fill-color: var(--color-text) !important;
 }
 
 .secret-input .ant-input-affix-wrapper > input.ant-input:-webkit-autofill {
@@ -5715,7 +5713,15 @@ html[data-app] .chat-panel__column {
   padding-bottom: calc(var(--composer-h, 96px) + 20px);
 }
 html[data-app] .chat-panel__composer {
-  padding: 4px 6px 10px;
+  padding: 3px 6px 8px;
+}
+/* 会话正文微放大（移动屏阅读；网页排版不变） */
+html[data-app] .gd-md {
+  font-size: 15px;
+}
+/* 图标轨抽屉：关闭钮不渲染（点蒙层/选中菜单即关，省出纵向空间） */
+html[data-app] .app-drawer-sider .sider-toggle {
+  display: none;
 }
 
 /* 发送框（玻璃 dock）：App 端固定不收缩（取消滚动沉降）+ 去拖拽手柄；

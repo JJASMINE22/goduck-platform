@@ -303,8 +303,8 @@ export function ChatInput({
         ref={taRef}
         className="chat-composer__input"
         variant="borderless"
-        /* App 端发送框收紧（Qwen 式小输入区，网页保持 3~10 行） */
-        autoSize={IS_APP ? { minRows: 2, maxRows: 6 } : { minRows: 3, maxRows: 10 }}
+        /* App 端发送框收紧（Qwen 式小输入区：单行起步；网页保持 3~10 行） */
+        autoSize={IS_APP ? { minRows: 1, maxRows: 5 } : { minRows: 3, maxRows: 10 }}
         value={recording || transcribing ? voicePreview : draft}
         onChange={(e) => setDraft(e.target.value)}
         onKeyDown={onKeyDown}

@@ -62,6 +62,7 @@ export function SecretInput(props: SecretInputProps): ReactNode {
     whiteSpace: 'pre',
     fontFamily: 'var(--font-mono)',
     fontSize,
+    fontWeight: 500,
     color: disabled ? 'var(--color-text-tertiary)' : 'var(--color-text)',
     opacity: disabled ? 0.55 : 1,
   }
