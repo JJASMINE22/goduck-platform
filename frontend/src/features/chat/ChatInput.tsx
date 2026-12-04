@@ -37,6 +37,7 @@ import { useCapabilities } from '@/hooks/useCapabilities'
 import { uploadsApi } from '@/api/uploads'
 import { useChatStore, type PendingAttachment } from '@/store/chatStore'
 import { DisplayModeToggle } from './DisplayModeToggle'
+import { IS_APP } from '@/lib/appEnv'
 import type { ChatStreamStatus, UUID } from '@/types'
 import type { SendOptions } from '@/hooks/useStreamChat'
 import type { UseVoiceInput } from '@/hooks/useVoiceInput'
@@ -302,7 +303,8 @@ export function ChatInput({
         ref={taRef}
         className="chat-composer__input"
         variant="borderless"
-        autoSize={{ minRows: 3, maxRows: 10 }}
+        /* App 端发送框收紧（Qwen 式小输入区，网页保持 3~10 行） */
+        autoSize={IS_APP ? { minRows: 2, maxRows: 6 } : { minRows: 3, maxRows: 10 }}
         value={recording || transcribing ? voicePreview : draft}
         onChange={(e) => setDraft(e.target.value)}
         onKeyDown={onKeyDown}

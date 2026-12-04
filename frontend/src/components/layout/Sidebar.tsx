@@ -15,23 +15,27 @@ import { useCapabilities } from '@/hooks/useCapabilities'
 import { useCurrentUser } from '@/store/userStore'
 import { ThemeToggle } from './ThemeToggle'
 import { UserMenu } from './UserMenu'
+import { IS_APP } from '@/lib/appEnv'
 
 type MenuItem = Required<MenuProps>['items'][number]
 
 const icon = (n: ReactNode) => <span style={{ display: 'inline-flex', verticalAlign: 'middle' }}>{n}</span>
 
-/** 全量菜单项；知识库项按能力、管理组按角色动态过滤 */
-function buildItems(kbEnabled: boolean, isManager: boolean): MenuItem[] {
+/** 全量菜单项；知识库项按能力、管理组按角色动态过滤；App 端裁掉 MCP/技能
+ *  管理入口（配置面走浏览器，App 专注使用） */
+function buildItems(kbEnabled: boolean, isManager: boolean, isApp: boolean): MenuItem[] {
   const config: MenuItem[] = [
     { key: '/settings/models', icon: icon(<Cpu size={16} />), label: '模型' },
   ]
   if (kbEnabled) {
     config.push({ key: '/settings/embeddings', icon: icon(<Boxes size={16} />), label: '向量化' })
   }
-  config.push(
-    { key: '/settings/mcp', icon: icon(<Network size={16} />), label: 'MCP' },
-    { key: '/settings/skills', icon: icon(<BookOpen size={16} />), label: '技能' },
-  )
+  if (!isApp) {
+    config.push(
+      { key: '/settings/mcp', icon: icon(<Network size={16} />), label: 'MCP' },
+      { key: '/settings/skills', icon: icon(<BookOpen size={16} />), label: '技能' },
+    )
+  }
   if (kbEnabled) {
     config.push({ key: '/settings/knowledge', icon: icon(<Database size={16} />), label: '知识' })
   }
@@ -83,7 +87,7 @@ export function Sidebar({
   const isManager = useCurrentUser((s) => s.user?.is_manager ?? false)
 
   // 知识库菜单项随能力增减；未就绪时 kb_enabled=false → 不渲染（避免点到 404）
-  const items = useMemo(() => buildItems(kb_enabled, isManager), [kb_enabled, isManager])
+  const items = useMemo(() => buildItems(kb_enabled, isManager, IS_APP), [kb_enabled, isManager])
 
   const onClick: MenuProps['onClick'] = ({ key }) => {
     navigate(key)
@@ -175,7 +179,8 @@ export function Sidebar({
           padding: collapsed ? '10px 0 12px' : '10px 12px 12px',
         }}
       >
-        <ThemeToggle collapsed={collapsed} />
+        {/* App 端锁定跟随系统主题，切换入口不渲染 */}
+        {IS_APP ? null : <ThemeToggle collapsed={collapsed} />}
         <UserMenu collapsed={collapsed} />
       </div>
     </div>

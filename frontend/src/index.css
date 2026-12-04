@@ -5711,8 +5711,48 @@ html[data-app] .chat-thinking__md {
 html[data-app] .chat-panel__column {
   padding-left: 4px;
   padding-right: 4px;
+  /* 固定 dock 下加大底部让位余量：末条消息完整可见，不被玻璃面板视觉截断 */
+  padding-bottom: calc(var(--composer-h, 96px) + 20px);
 }
 html[data-app] .chat-panel__composer {
-  padding: 8px 6px 12px;
+  padding: 4px 6px 10px;
+}
+
+/* 发送框（玻璃 dock）：App 端固定不收缩（取消滚动沉降）+ 去拖拽手柄；
+    输入行数由 ChatInput 按 IS_APP 收为 2~6 行 */
+html[data-app] .chat-panel__dock,
+html[data-app] .chat-panel__dock--collapsed,
+html[data-app] .chat-panel__dock--collapsed:hover,
+html[data-app] .chat-panel__dock--collapsed:focus-within {
+  transform: none;
+}
+html[data-app] .composer-resize {
+  display: none;
+}
+
+/* 滚动槽双侧预留取消（移动端为覆盖式滚动条，stable gutter 只产生死边缝）：
+    气泡真正贴边，并消除右缘不对称的"被裁切"观感 */
+html[data-app] .chat-panel__scroll {
+  scrollbar-gutter: auto;
+}
+
+/* 长消息渲染正确性优先：App 端关闭视口外条目的渲染裁剪（paint containment
+    在触屏常显操作条/圆角场景有截断风险，长会话性能代价可接受） */
+html[data-app] .msg-in {
+  content-visibility: visible;
+}
+
+/* 侧边导航：App 端抽屉改竖向悬浮卡片（顶部让位顶栏、圆角 + 投影 + 轻蒙层；
+    高度自适应内容，菜单超长由内部滚动承接） */
+html[data-app] .app-drawer-sider .ant-drawer-content-wrapper {
+  height: auto !important;
+  max-height: calc(100% - 96px);
+  margin: 64px 10px 12px;
+  border-radius: 18px;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.18);
+  overflow: hidden;
+}
+html[data-app] .app-drawer-sider .ant-drawer-mask {
+  background: rgba(0, 0, 0, 0.08);
 }
 
