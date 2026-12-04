@@ -125,7 +125,10 @@ export function LoginPage(): ReactNode {
       style={{ minHeight: '100vh', position: 'relative', overflow: 'hidden' }}
     >
       <div className="app-ambient" aria-hidden="true" />
-      <div className="app-glass" style={{ width: 380, padding: '36px 32px 28px', borderRadius: 16 }}>
+      {/* auth-card：玻璃底/宽度/内边距收敛在 index.css（窄视口断点覆写）；
+          此前 width:380 定宽在 ~360px 手机屏会溢出，且 app-glass 玻璃配方
+          未命中（无 .app-shell 祖先）——已补单类基座，见 index.css 登录卡段 */}
+      <div className="app-glass auth-card">
         <Flex vertical align="center" gap={6} style={{ marginBottom: 24 }}>
           <img src="/logo-transparent.png" alt="goduck" style={{ height: 76, objectFit: 'contain' }} />
           <Typography.Text type="secondary" style={{ fontSize: 13 }}>

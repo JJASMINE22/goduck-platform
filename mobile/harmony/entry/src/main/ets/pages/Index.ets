@@ -43,7 +43,7 @@ struct BasicAuthDialog {
         .fontColor($r('app.color.text_primary'))
         .placeholderColor($r('app.color.text_secondary'))
         .caretColor($r('app.color.brand'))
-        .backgroundColor(Color.White)
+        .backgroundColor($r('app.color.fill_input'))
         .borderRadius(12)
         .border({ width: 1, color: $r('app.color.border') })
         .onChange((v: string) => {
@@ -56,7 +56,7 @@ struct BasicAuthDialog {
         .placeholderColor($r('app.color.text_secondary'))
         .caretColor($r('app.color.brand'))
         .type(InputType.Password)
-        .backgroundColor(Color.White)
+        .backgroundColor($r('app.color.fill_input'))
         .borderRadius(12)
         .border({ width: 1, color: $r('app.color.border') })
         .onChange((v: string) => {
@@ -396,7 +396,7 @@ struct Index {
         .placeholderColor($r('app.color.text_secondary'))
         .placeholderFont({ size: 15 })
         .caretColor($r('app.color.brand'))
-        .backgroundColor(Color.White)
+        .backgroundColor($r('app.color.fill_input'))
         .borderRadius(14)
         .border({ width: 1, color: $r('app.color.border') })
         .maxLength(200)

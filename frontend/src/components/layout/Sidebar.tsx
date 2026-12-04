@@ -2,7 +2,8 @@
     三级分组标签：应用（业务入口）/ 配置（资源注册）/ 管理（系统，仅管理员）。
     能力驱动（F2）：知识库菜单仅在后端 kb_enabled=true 时出现（单一真相源 /health）；
     管理组按登录角色动态出现。折叠（inlineCollapsed）时分组标签自动隐去，
-    菜单项退化为图标 + Tooltip，与底部圆钮（主题/用户）同语言。
+    菜单项退化为图标 + Tooltip（App 端触屏关闭 Tooltip：点按即切换），
+    与底部圆钮（主题/用户）同语言。
     品牌带右侧为侧栏折叠钮（<=|=> 样式，折叠后移至 Logo 正下方）；分组与
     底部工具区不再用分割线，靠留白区隔（保持卡片一体感）。
     底部为用户区（当前用户芯片 + 菜单 Popover）：身份常驻导航末端。 */
@@ -158,13 +159,16 @@ export function Sidebar({
         ) : null}
       </div>
       {/* 菜单区自身滚动：菜单项再多也不撑出卡片级滚动条（卡片整体不滚动）。
-          inlineCollapsed 随折叠钮联动：折叠后图标化 + Tooltip，分组标签隐去 */}
+          inlineCollapsed 随折叠钮联动：折叠后图标化 + Tooltip，分组标签隐去；
+          App 端触屏关闭折叠 Tooltip（点按即切换，label 冒出属桌面悬停语义；
+          web 悬停提示保留） */}
       <Menu
         mode="inline"
         inlineCollapsed={collapsed}
         selectedKeys={selectedKey(location.pathname)}
         items={items}
         onClick={onClick}
+        _internalDisableMenuItemTitleTooltip={IS_APP}
         style={{ flex: 1, borderInlineEnd: 'none', overflowX: 'hidden', overflowY: 'auto', paddingBottom: 8 }}
       />
       {/* 底部工具区（菜单下方）：主题切换（Light|Dark 分段胶囊）+ 用户芯片；
