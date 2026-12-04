@@ -5719,6 +5719,66 @@ html[data-app] .chat-panel__composer {
 html[data-app] .gd-md {
   font-size: 15px;
 }
+/* ============================================================
+   抽屉侧边栏菜单玻璃化（此前仅 .app-sider 作用域享有，紧凑抽屉/App 图标轨
+   一直是 antd 默认白底矩形——"一列矩形"的根因）
+   ============================================================ */
+body .app-drawer-sider .ant-menu,
+body .app-drawer-sider .ant-menu-inline {
+  background: transparent;
+}
+/* 选中/悬停：复用侧边栏液态玻璃凸起配方（磨砂高透 + rim 高光 + 投影） */
+body .app-drawer-sider .ant-menu-item.ant-menu-item-selected {
+  background: var(--glass-sel-grad), var(--glass-sel-base);
+  backdrop-filter: blur(18px) saturate(1.9) brightness(1.04);
+  -webkit-backdrop-filter: blur(18px) saturate(1.9) brightness(1.04);
+  border: 1px solid var(--glass-border-strong);
+  border-left: 3px solid var(--color-primary);
+  border-radius: 10px;
+  box-shadow:
+    inset 0 1px 0 var(--glass-rim-bright),
+    inset 0 -1px 2px var(--glass-rim-underside),
+    inset 0 8px 12px -8px var(--glass-sel-glint),
+    0 1px 2px rgba(60, 64, 67, 0.08),
+    0 4px 10px rgba(60, 64, 67, 0.12);
+}
+body .app-drawer-sider .ant-menu-item.ant-menu-item-selected::after {
+  display: none;
+}
+body .app-drawer-sider .ant-menu-item:not(.ant-menu-item-selected):hover {
+  background: var(--glass-sel-base);
+  border-radius: 10px;
+}
+/* App 图标轨：条目胶囊化（居中 56px 圆角块 + 间距），去左侧色条改对称玻璃描边 */
+html[data-app] .app-drawer-sider .ant-menu-inline-collapsed > .ant-menu-item {
+  width: 56px;
+  margin: 3px auto;
+}
+html[data-app] .app-drawer-sider .ant-menu-item.ant-menu-item-selected {
+  border-left: 1px solid var(--glass-border-strong);
+  border-radius: 16px;
+}
+html[data-app] .app-drawer-sider .ant-menu-item:not(.ant-menu-item-selected):hover {
+  border-radius: 16px;
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  body .app-drawer-sider .ant-menu-item.ant-menu-item-selected {
+    background: var(--glass-solid);
+  }
+}
+
+/* ============================================================
+   键入文字恒为高对比正文色：-webkit-text-fill-color 的渲染优先级高于 color
+   （Chromium/ArkWeb），压制 antd 运行时 token / 自动填充预览态的一切弱化
+   来源。不带 !important——SecretInput 的行内透明掩码（真实密码不可见）
+   与明文切换依旧优先生效
+   ============================================================ */
+body input.ant-input,
+body textarea.ant-input,
+body .ant-input-affix-wrapper > input.ant-input {
+  -webkit-text-fill-color: var(--color-text);
+}
+
 /* 图标轨抽屉：关闭钮不渲染（点蒙层/选中菜单即关，省出纵向空间） */
 html[data-app] .app-drawer-sider .sider-toggle {
   display: none;
