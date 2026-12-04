@@ -31,6 +31,7 @@ import {
 import { PageContainer } from '@/components/layout/PageContainer'
 import { EmptyState, ErrorState, PageLoading } from '@/components/feedback/states'
 import { formatDateTime } from '@/lib/format'
+import { appColumns } from '@/lib/appEnv'
 import { toastError } from '@/lib/antdStatic'
 import { ApiError } from '@/api/client'
 import { useCurrentUser } from '@/store/userStore'
@@ -328,7 +329,7 @@ export function McpPage(): ReactNode {
           </Flex>
           <Table<McpServerOut>
             rowKey="id"
-            columns={serverCols}
+            columns={appColumns(serverCols)}
             dataSource={servers.data}
             pagination={false}
             size="middle"

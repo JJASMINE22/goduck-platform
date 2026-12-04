@@ -22,6 +22,7 @@ import { EmptyState, ErrorState, PageLoading } from '@/components/feedback/state
 import { SecretInput } from '@/components/form/SecretInput'
 import { ApiError } from '@/api/client'
 import { formatDateTime } from '@/lib/format'
+import { appColumns } from '@/lib/appEnv'
 import { toastError, toastSuccess } from '@/lib/antdStatic'
 import { useCurrentUser } from '@/store/userStore'
 import type { EmbeddingOut, EmbeddingReferencedDetail, EmbeddingProviderKind } from '@/types'
@@ -264,7 +265,7 @@ export function EmbeddingsPage(): ReactNode {
       ) : (
         <Table<EmbeddingOut>
           rowKey="id"
-          columns={columns}
+          columns={appColumns(columns)}
           dataSource={data}
           pagination={false}
           size="middle"

@@ -12,6 +12,7 @@ import { PageContainer } from '@/components/layout/PageContainer'
 import { EmptyState, ErrorState, PageLoading } from '@/components/feedback/states'
 import { SkillDescriptionText } from '@/components/skills/SkillDescriptionText'
 import { toastError } from '@/lib/antdStatic'
+import { appColumns } from '@/lib/appEnv'
 import { fromDataTransfer, fromInputFiles, stripWrapperMatchingName, type FlatFileEntry } from '@/lib/flattenFiles'
 import type { SkillInfo } from '@/types'
 
@@ -188,7 +189,7 @@ export function SkillsPage(): ReactNode {
       ) : (
         <Table<SkillInfo>
           rowKey="name"
-          columns={columns}
+          columns={appColumns(columns)}
           dataSource={data}
           pagination={false}
           size="middle"

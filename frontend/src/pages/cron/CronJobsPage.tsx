@@ -14,6 +14,7 @@ import { useCurrentUser } from '@/store/userStore'
 import { PageContainer } from '@/components/layout/PageContainer'
 import { EmptyState, ErrorState, PageLoading } from '@/components/feedback/states'
 import { formatDateTime, formatRelative } from '@/lib/format'
+import { appColumns } from '@/lib/appEnv'
 import { listPager } from '@/lib/pagerConfig'
 import type { CronJobOut, CronJobStatus, CronJobUpdate, CronRunOut } from '@/types'
 
@@ -277,7 +278,7 @@ export function CronJobsPage(): ReactNode {
       ) : (
         <Table<CronJobOut>
           rowKey="id"
-          columns={columns}
+          columns={appColumns(columns)}
           dataSource={rows}
           pagination={listPager}
           size="middle"

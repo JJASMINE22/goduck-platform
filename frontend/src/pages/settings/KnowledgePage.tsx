@@ -17,6 +17,7 @@ import { useCurrentUser } from '@/store/userStore'
 import { PageContainer } from '@/components/layout/PageContainer'
 import { EmptyState, ErrorState, PageLoading } from '@/components/feedback/states'
 import { formatDateTime } from '@/lib/format'
+import { appColumns } from '@/lib/appEnv'
 import { KbDocumentsDrawer } from '@/features/knowledge/KbDocumentsDrawer'
 import type { KnowledgeBaseOut, KnowledgeBaseUpdate, UUID } from '@/types'
 
@@ -259,7 +260,7 @@ export function KnowledgePage(): ReactNode {
       ) : (
         <Table<KnowledgeBaseOut>
           rowKey="id"
-          columns={columns}
+          columns={appColumns(columns)}
           dataSource={data}
           pagination={false}
           size="middle"

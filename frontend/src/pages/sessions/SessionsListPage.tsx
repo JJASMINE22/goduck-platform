@@ -11,6 +11,7 @@ import { useCurrentUser } from '@/store/userStore'
 import { PageContainer } from '@/components/layout/PageContainer'
 import { EmptyState, ErrorState, PageLoading } from '@/components/feedback/states'
 import { formatRelative } from '@/lib/format'
+import { appColumns } from '@/lib/appEnv'
 import { listPager } from '@/lib/pagerConfig'
 import type { SessionOut } from '@/types'
 
@@ -170,7 +171,7 @@ export function SessionsListPage(): ReactNode {
       ) : (
         <Table<SessionOut>
           rowKey="id"
-          columns={columns}
+          columns={appColumns(columns)}
           dataSource={rows}
           pagination={listPager}
           size="middle"

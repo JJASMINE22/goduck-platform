@@ -5707,4 +5707,12 @@ html[data-app] .chat-thinking__md {
   min-width: 0;
   overflow-wrap: break-word;
 }
+/* 会话列/输入区更贴近屏幕边沿（气泡满幅观感；覆盖窄面板 10px 留白档） */
+html[data-app] .chat-panel__column {
+  padding-left: 4px;
+  padding-right: 4px;
+}
+html[data-app] .chat-panel__composer {
+  padding: 8px 6px 12px;
+}
 

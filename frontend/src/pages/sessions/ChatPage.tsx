@@ -35,6 +35,7 @@ import { streamApi } from '@/api/stream'
 import { queueApi } from '@/api/queue'
 import { ApiError } from '@/api/client'
 import { toastError, toastSuccess } from '@/lib/antdStatic'
+import { IS_APP } from '@/lib/appEnv'
 import { hydrateFileChanges } from '@/lib/fileChanges'
 import type { WithdrawResponse } from '@/types'
 
@@ -753,11 +754,12 @@ export function ChatPage(): ReactNode {
           {isCron ? <Tag color="geekblue">定时任务·只读</Tag> : null}
           {isCron && cronRunning ? <Tag color="processing">任务运行中</Tag> : null}
           {!compact && allowShell ? <Tag color="magenta">Shell</Tag> : null}
-          {stream.status === 'streaming' ? <Tag color="processing">生成中</Tag> : null}
+          {/* 生成中状态在 App 端不占标题区（消息流内打字指示器已表达）；待审批保留 */}
+          {!IS_APP && stream.status === 'streaming' ? <Tag color="processing">生成中</Tag> : null}
           {stream.status === 'interrupted' ? <Tag color="orange">待审批</Tag> : null}
-          {/* 会话级 token 用量（含缓存命中）：元信息层，流中实时跳动，Tooltip 见明细。
-              定时任务会话不展示：每轮线程重置（无历史上下文），跨轮累计值无参考意义 */}
-          {isCron ? null : <UsageBadge />}
+          {/* 会话级 token 用量：App 端不展示（标题区让位给会话名与视图切换）；
+              定时任务会话不展示：每轮线程重置，跨轮累计值无参考意义 */}
+          {isCron || IS_APP ? null : <UsageBadge />}
           {archived ? <Tag color="default">已归档（只读）</Tag> : null}
         </Space>
       ),
