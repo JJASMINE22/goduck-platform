@@ -1,5 +1,5 @@
 /* MCP 运维页（DESIGN §10）—— server CRUD（触发后端 refresh）+ 工具按 server 行展开 + 健康状态 + 强制重连。
-   config 是动态 JSON：stdio={command,args,env} | http={url,headers}。表单用 JSON 文本编辑。 */
+   config 是动态 JSON：stdio={command,args,env} | http/sse={url,headers}。表单用 JSON 文本编辑。 */
 import {
   App as AntApp,
   Button,
@@ -55,6 +55,7 @@ const templates: Record<McpKind, string> = {
     null,
     2,
   ),
+  sse: JSON.stringify({ url: 'https://mpc.manmanbuy.com/sse?token=YOUR_KEY' }, null, 2),
   stdio: JSON.stringify({ command: 'python', args: ['-m', 'some_mcp'], env: {} }, null, 2),
 }
 
@@ -62,6 +63,7 @@ const templates: Record<McpKind, string> = {
 const kindMeta: Record<McpKind, { label: string; color: string }> = {
   http: { label: 'HTTP', color: 'blue' },
   streamable_http: { label: 'Streamable HTTP', color: 'cyan' },
+  sse: { label: 'SSE', color: 'geekblue' },
   stdio: { label: 'STDIO', color: 'purple' },
 }
 
@@ -395,7 +397,7 @@ export function McpPage(): ReactNode {
             name="configText"
             label="config（JSON）"
             rules={[{ required: true, message: '请填写 config' }]}
-            extra="http / streamable_http: {url, headers}  ·  stdio: {command, args, env}"
+            extra="http / streamable_http: {url, headers}  ·  sse: {url}（旧式 SSE 端点，鉴权 token 可嵌在 url 里）  ·  stdio: {command, args, env}"
           >
             <Input.TextArea rows={8} style={{ fontFamily: 'var(--font-mono)', fontSize: 12 }} />
           </Form.Item>

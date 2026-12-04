@@ -3,12 +3,12 @@
    工具名命名空间 {server}__{tool}（防跨 server 冲突）。 */
 import type { ISODateTime, UUID } from './common'
 
-export type McpKind = 'stdio' | 'http' | 'streamable_http'
+export type McpKind = 'stdio' | 'http' | 'sse' | 'streamable_http'
 
 export interface McpServerCreate {
   name: string
   kind: McpKind
-  config: Record<string, unknown> // stdio: {command,args,env} | http: {url,headers}
+  config: Record<string, unknown> // stdio: {command,args,env} | http/sse: {url,headers}
   enabled: boolean
 }
 
