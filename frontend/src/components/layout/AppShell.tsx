@@ -42,7 +42,13 @@ function CompactNav(): ReactNode {
         onClick={() => setOpen(true)}
       />
       <Drawer
-        className="app-drawer-sider"
+        /* ⚠ 挂根节点（rootClassName）：antd v5 的 Drawer className 落在内层面板
+           .ant-drawer-content 上——此前用 className，index.css 里所有
+           .app-drawer-sider .ant-drawer-content-wrapper / -mask / -content
+           后代选择器全部不命中（"悬浮卡改了几次都不生效"的根因：类挂到了
+           wrapper 的子孙而非祖先上，几何规则从未应用，只剩全局
+           body .ant-drawer .ant-drawer-content 玻璃底在画白矩形）。 */
+        rootClassName="app-drawer-sider"
         placement="left"
         /* App 端：图标轨窄卡（仅图标无文字，logo 缩小）；web 紧凑屏保持全宽列表 */
         width={IS_APP ? 80 : 288}
