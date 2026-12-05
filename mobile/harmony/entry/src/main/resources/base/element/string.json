@@ -2,15 +2,15 @@
   "string": [
     {
       "name": "module_desc",
-      "value": "Goduck 平台鸿蒙端入口模块"
+      "value": "冲鸭（Goduck 平台鸿蒙端）入口模块"
     },
     {
       "name": "EntryAbility_desc",
-      "value": "Goduck 平台应用主入口"
+      "value": "冲鸭主入口（Goduck 平台 ArkWeb 壳）"
     },
     {
       "name": "EntryAbility_label",
-      "value": "Goduck"
+      "value": "冲鸭"
     }
   ]
 }

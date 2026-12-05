@@ -1,4 +1,6 @@
-# Goduck 鸿蒙端（ArkWeb 壳）
+# 冲鸭 · Goduck 鸿蒙端（ArkWeb 壳）
+
+应用名「冲鸭」（launcher 显示名，string.json 双层 label）；技术标识沿用 Goduck：bundleName `com.goduck.app`、preferences 名不变（改名不丢已存的服务地址与凭据）。
 
 加载平台 nginx 同源入口的 WebView 壳应用：前端 + `/api` 同源，SSE 流式对话、WS 语音、cookie 会话、附件上传均走 ArkWeb（Chromium 内核）原生浏览器行为，壳层不干预前端主题与功能逻辑。
 
@@ -37,6 +39,26 @@ cd mobile/harmony
 ```
 
 产物：`entry/build/default/outputs/default/*.hap`（CLI 构建不带签名，安装仍需 IDE 自动签名或 hdc 侧签名；如报 `spawn java ENOENT`，把 IDE 自带 JBR `<DevEco Studio>\jbr\bin` 加入 PATH）。
+
+## 发布打包与分发安装（免 USB 调试）
+
+当前 IDE 的 *Automatically generate signature* 生成的是**调试签名**：调试 Profile 只登记了 USB 连过的设备 UDID，hap 离开这台开发机/这批设备装不了。要让任意设备可装（发 hap 文件即装），需换**发布（release）签名**：
+
+1. **AGC 建应用**：[AppGallery Connect](https://developer.huawei.com/consumer/cn/service/josp/agc/index.html) → 我的项目 → 创建项目 → 添加应用 → 平台选 HarmonyOS（API 12+），应用名「冲鸭」，包名填 `com.goduck.app`（须与 AppScope/app.json5 的 bundleName 一致）。个人实名账号即可申请发布证书，无需上架。
+2. **生成密钥与 CSR**：DevEco → Build → Generate Key and CSR → 新建 `.p12`（设密码/别名）→ 产出 `.csr`。`.p12` 与密码只留本机，不入库（凭据纪律）。
+3. **AGC 签发发布证书与 Profile**：AGC → 用户与访问 → 证书 → 新建「**分发证书**」→ 上传 CSR → 下载 `.cer`；回到项目 → 证书、APP ID 与 Profile → 新增 Profile，类型选「**发布**」→ 关联该证书 → 下载 `.p7b`。
+4. **DevEco 配置签名**：File → Project Structure → Signing Configs → 取消自动签名 → 手动填 Keystore(.p12)+密码、Certificate(.cer)、Profile(.p7b) → Apply。签名信息会写进 `build-profile.json5`（本机路径与密码明文）——不入库。
+5. **构建 release hap**：Build Mode 选 release 后 Build → Build Hap(s)/APP；产物 `entry/build/<mode>/outputs/default/entry-default-release-signed.hap`（已签名，可直接装）。CLI 等价：`hvigorw assembleHap --mode module -p product=default -p buildMode=release`。
+
+安装方式（发布签名包，任意设备）：
+
+| 方式 | 操作 | 备注 |
+|---|---|---|
+| 侧载 | hap 经聊天工具/网盘发到手机 → 文件管理器点开安装 | HarmonyOS「纯净模式」默认弹非商店来源确认，继续即装 |
+| hdc | `hdc app install <path>.hap`（含 `hdc tconn` 无线连接的设备） | 批量装机最快 |
+| 应用市场 | Build APP 产 `.app` 上传 AGC 提审上架 | 壳类应用需隐私政策等合规材料，个人自用不必走 |
+
+升级覆盖：同 `bundleName` + `versionCode` 递增（当前 1000000）直接覆盖安装，preferences（服务地址 / basic auth 凭据）保留。改名只动 label，不动 bundleName——已装设备升级后配置不丢。
 
 ## 图标再生成
 

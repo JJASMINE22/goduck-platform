@@ -381,7 +381,7 @@ struct Index {
         .height(88)
         .borderRadius(22)
         .shadow({ radius: 16, color: $r('app.color.shadow'), offsetY: 6 })
-      Text('Goduck')
+      Text('冲鸭')
         .fontSize(26)
         .fontWeight(FontWeight.Bold)
         .fontColor($r('app.color.text_primary'))
