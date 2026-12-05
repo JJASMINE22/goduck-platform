@@ -5768,6 +5768,11 @@ html[data-app] .chat-panel__column {
 html[data-app] .chat-panel__composer {
   padding: 3px 6px 8px;
 }
+/* 智能体选择器（App 触屏）：下拉为 body 级弹层（不在 composer 内），
+    选项行内边距 5→9px（≈40px 行高触达档）；仅 data-app 域，web 密度不变 */
+html[data-app] .ant-select-dropdown .ant-select-item {
+  padding-block: 9px;
+}
 /* 会话正文微放大（移动屏阅读；网页排版不变） */
 html[data-app] .gd-md {
   font-size: 15px;

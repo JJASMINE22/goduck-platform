@@ -151,6 +151,30 @@ export function ChatInput({
   const interimTranscript = useChatStore((s) => s.interimTranscript)
   const recording = voiceState === 'recording'
   const transcribing = voiceState === 'transcribing'
+
+  // —— 智能体选择器（会话-智能体解耦 §4.4）：逐回合选择，切换即重拉能力 ——
+  // App 端触屏适配：middle 尺寸（32px 触达档，对齐工具条其余 32px 控件；
+  // small 仅 24px 且箭头/内边距区不是有效点击区）+ 下拉恒向上弹（composer
+  // 钉屏底，默认 bottomLeft 要靠运行时翻转，键盘弹起竞态下会扎进键盘区）。
+  // 不包 Tooltip：触屏无 hover 语义，合成 hover 在点选后无 mouseleave、
+  // 浮层常驻选择器上方（也正是与下拉同域抢点击的老问题域）。
+  const agentSelect = (
+    <Select
+      size={IS_APP ? 'middle' : 'small'}
+      variant="borderless"
+      className="chat-composer__agent-select"
+      value={selectedAgentId ?? undefined}
+      placeholder={agents.length ? '选择智能体' : '暂无可用智能体'}
+      disabled={agentLocked || !agents.length}
+      onChange={(v) => onSelectAgent(v as string)}
+      options={agents.map((a) => ({ value: a.id, label: a.name }))}
+      notFoundContent={<Typography.Text type="secondary">暂无可用（活跃聊天）智能体</Typography.Text>}
+      suffixIcon={<Bot size={14} />}
+      popupMatchSelectWidth={false}
+      placement={IS_APP ? 'topLeft' : undefined}
+      onOpenChange={setAgentOpen}
+    />
+  )
   // 录音/转写期合并预览：草稿在前 + 流式转写（与后端 stt_output 合并稿同构，
   // 松开后整段作为一条消息发送）
   const voicePreview = draft.trim()
@@ -164,8 +188,11 @@ export function ChatInput({
   const taRef = useRef<HTMLTextAreaElement>(null)
   // 玻璃"点击聚焦"：点击 composer 任意空白处（padding/边缘）即聚焦输入框，
   // 触发 :focus-within 聚焦态特效；交互元素（按钮/输入/popover 内容）不劫持。
+  // ant-select 是 div 组件（无 button/input 外壳），底部工具条整行一并豁免：
+  // 否则触屏点选智能体时 pointerdown 先聚焦输入框，软键盘弹起顶起底部 dock，
+  // tap 落点错位被浏览器吞掉（tap dislocation），下拉永远打不开。
   const focusComposer = (e: React.PointerEvent<HTMLDivElement>) => {
-    if ((e.target as HTMLElement).closest('button, input, textarea, a, .ant-popover')) return
+    if ((e.target as HTMLElement).closest('button, input, textarea, a, .ant-select, .ant-popover, .chat-composer__bar')) return
     taRef.current?.focus()
   }
   const canAttach = !!cap.data?.allow_attachments
@@ -223,6 +250,11 @@ export function ChatInput({
   }
 
   const onKeyDown = (e: React.KeyboardEvent) => {
+    // App 端（触屏软键盘）：回车 = 换行，发送只走发送按钮——软键盘没有
+    // Shift 键，"Enter 发送 / Shift+Enter 换行"的桌面约定在手机上不可表达
+    if (IS_APP) return
+    // web：中文 IME 组合期内 Enter 是"上屏确认"而非发送
+    if (e.nativeEvent.isComposing) return
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault()
       handleSend()
@@ -318,7 +350,9 @@ export function ChatInput({
               : !hasAgent
                 ? '请先在左下角选择智能体…'
                 : idle
-                  ? '输入消息，Enter 发送，Shift+Enter 换行'
+                  ? IS_APP
+                    ? '输入消息，回车换行'
+                    : '输入消息，Enter 发送，Shift+Enter 换行'
                   : streaming
                     ? '生成中…可输入排队发送，或中止'
                     : '等待人工审批…可输入排队发送'
@@ -330,27 +364,20 @@ export function ChatInput({
         <Flex gap={4} align="center">
           {/* 智能体选择器（会话-智能体解耦 §4.4）：逐回合选择，切换即重拉能力。
               门禁（流式生成中 / HITL 悬空期且 last 可解析）禁用；last 悬空时
-              悬空期保持可选——为"选中新智能体回撤悬空回合"留逃生路径 */}
-          <Tooltip
-            title={agentLocked ? (agentLockedReason ?? '当前回合进行中，暂不可切换智能体') : '选择本回合使用的智能体'}
-            placement="top"
-            open={agentOpen ? false : undefined}
-          >
-            <Select
-              size="small"
-              variant="borderless"
-              className="chat-composer__agent-select"
-              value={selectedAgentId ?? undefined}
-              placeholder={agents.length ? '选择智能体' : '暂无可用智能体'}
-              disabled={agentLocked || !agents.length}
-              onChange={(v) => onSelectAgent(v as string)}
-              options={agents.map((a) => ({ value: a.id, label: a.name }))}
-              notFoundContent={<Typography.Text type="secondary">暂无可用（活跃聊天）智能体</Typography.Text>}
-              suffixIcon={<Bot size={14} />}
-              popupMatchSelectWidth={false}
-              onOpenChange={setAgentOpen}
-            />
-          </Tooltip>
+              悬空期保持可选——为"选中新智能体回撤悬空回合"留逃生路径。
+              实体见上方 agentSelect（App 触屏适配）；Tooltip 仅 web 包装
+              （展开时强制隐藏的防重叠逻辑保留在下方 open 派生） */}
+          {IS_APP ? (
+            agentSelect
+          ) : (
+            <Tooltip
+              title={agentLocked ? (agentLockedReason ?? '当前回合进行中，暂不可切换智能体') : '选择本回合使用的智能体'}
+              placement="top"
+              open={agentOpen ? false : undefined}
+            >
+              {agentSelect}
+            </Tooltip>
+          )}
           {canAttach ? (
             <Upload
               accept={accept || undefined}
