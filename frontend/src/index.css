@@ -536,8 +536,10 @@ pre,
   cursor: not-allowed;
 }
 .chat-composer__agent-pill-name {
-  flex: 1;
-  min-width: 0;
+  /* 固定名称槽位（~5 个 CJK 字位）：工具条布局不随智能体名长短漂移/折行，
+      超长省略号（全文在 pill 的 title / 抽屉面板可见） */
+  flex: 0 0 auto;
+  width: 72px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -5762,13 +5764,23 @@ body .ant-select-dropdown .ant-select-item-option-active:not(.ant-select-item-op
   }
 }
 
-/* —— 触屏（与断点正交）：hover 显形 affordance 常显 —— */
+/* —— 触屏（与断点正交）：hover 显形 affordance 常显 + 悬挂条入常规流 —— */
 @media (hover: none) {
-  /* 消息回合操作条（回撤/停止并回撤）：无悬停环境常显，否则触屏够不到 */
+  /* 消息回合操作条（回撤/停止并回撤）：无悬停环境常显，否则触屏够不到。
+     更关键的是出 absolute 悬挂入常规流：触屏没有 :hover 提层（.msg-in:hover
+     z-index:10 不触发），悬挂条会被 DOM 靠后的回合盖住、点击被抢走——入流
+     占位后即所见即所点；按钮加高到触屏可点档（24→28px） */
   .msg-turn__action {
+    position: static;
+    padding: 5px 2px 0;
     opacity: 1;
     pointer-events: auto;
   }
+  .msg-turn--user .msg-turn__action { align-self: flex-end; }
+  .msg-turn--agent .msg-turn__action { align-self: flex-start; }
+  .msg-turn__action .ant-btn { height: 28px; }
+  /* 代码块复制钮：11px 小字 + 1px 纵向内边距的桌面尺寸，触屏加高可点 */
+  .md-codeblock__btn { padding: 5px 10px; }
   /* 工作区文件树行操作（下载/删除）同因 */
   .ws-node__actions {
     opacity: 1;
@@ -5795,6 +5807,22 @@ html[data-app] .chat-avatar {
 html[data-app] .msg-in {
   gap: 0;
 }
+/* 回撤操作条触屏同治（双保险——ArkWeb 对 (hover:none) media 的上报不可靠，
+    data-app 域无条件生效）：常显 + 出 absolute 悬挂入常规流。层叠病灶与
+    触屏版注释（上方 @media (hover:none) 块）同源：无 hover 提层时悬挂条
+    被后续回合盖住、点击被抢——入流后即所见即所点 */
+html[data-app] .msg-turn__action {
+  position: static;
+  padding: 5px 2px 0;
+  opacity: 1;
+  pointer-events: auto;
+}
+html[data-app] .msg-turn--user .msg-turn__action { align-self: flex-end; }
+html[data-app] .msg-turn--agent .msg-turn__action { align-self: flex-start; }
+html[data-app] .msg-turn__action .ant-btn { height: 28px; }
+/* 代码块复制钮 / 工作区文件树行操作：同因加高与常显 */
+html[data-app] .md-codeblock__btn { padding: 5px 10px; }
+html[data-app] .ws-node__actions { opacity: 1; }
 html[data-app] .msg-turn {
   max-width: 100%;
 }

@@ -376,6 +376,7 @@ export function ChatInput({
               type="button"
               className="chat-composer__agent-pill"
               disabled={agentLocked || !agents.length}
+              title={selectedAgentName}
               onClick={() => {
                 // 先收键盘再开面板：软键盘引起的视口变化与弹层竞态彻底解耦
                 taRef.current?.blur()
@@ -465,8 +466,8 @@ export function ChatInput({
         </Flex>
         <Flex gap={8} align="center">
           {/* 显示密度（简洁|详细）：图标 + Dropdown 单选列表，图标随模式切换；
-              与发送无耦合，任何会话状态（含流式中）均可即时切换 */}
-          <DisplayModeToggle />
+              App 端不渲染——会话恒定简洁（chatDisplayStore 锁定，入口与状态双保险） */}
+          {IS_APP ? null : <DisplayModeToggle />}
           {/* rubric 入口（能力驱动）：仅按需 rubric 智能体显示 */}
           {canUseRubric ? (
             <Tooltip title={showRubric ? '收起 rubric 覆盖' : '展开单次 rubric 覆盖'} placement="top">

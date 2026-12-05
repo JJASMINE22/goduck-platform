@@ -17,14 +17,16 @@ export type ChatDisplayMode = 'concise' | 'detailed'
 const DISPLAY_KEY = 'goduck.chatDisplay'
 
 function initialMode(): ChatDisplayMode {
+  // App 壳恒定简洁（工具链观测卡不进时间线）：不读存储、setMode 拒绝切换——
+  // 移动屏阅读形态是产品决策而非偏好，历史 localStorage 值一并忽略
+  if (IS_APP) return 'concise'
   try {
     const stored = localStorage.getItem(DISPLAY_KEY)
     if (stored === 'concise' || stored === 'detailed') return stored
   } catch {
     /* 存储不可用：按环境缺省 */
   }
-  // App 壳（手机屏）缺省简洁：工具链观测卡不进时间线；显式选择过则尊重
-  return IS_APP ? 'concise' : 'detailed'
+  return 'detailed'
 }
 
 const init = initialMode()
@@ -37,6 +39,8 @@ interface ChatDisplayState {
 export const useChatDisplayStore = create<ChatDisplayState>((set) => ({
   mode: init,
   setMode: (mode) => {
+    // App 壳锁定简洁：入口已在 composer 隐藏，此处再拒一层（双保险）
+    if (IS_APP) return
     try {
       localStorage.setItem(DISPLAY_KEY, mode)
     } catch {
