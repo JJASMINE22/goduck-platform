@@ -508,6 +508,82 @@ pre,
 .chat-composer__agent-select .ant-select-selection-item {
   color: var(--color-text-secondary);
 }
+/* App 端智能体选择触发 pill（替代 Select，触发底部抽屉）：与工具条 32px
+    控件同规格的玻璃胶囊；命名区自适应省略。仅 App 渲染（TSX IS_APP 分支） */
+.chat-composer__agent-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  max-width: 180px;
+  margin-right: 4px;
+  padding: 0 12px;
+  border: 1px solid var(--glass-border);
+  border-radius: 999px;
+  background: var(--glass-bg-faint);
+  color: var(--color-text-secondary);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: color 0.15s ease, background 0.15s ease;
+}
+.chat-composer__agent-pill:not(:disabled):active {
+  background: color-mix(in srgb, var(--color-primary) 10%, var(--glass-bg-faint));
+  color: var(--color-primary);
+}
+.chat-composer__agent-pill:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.chat-composer__agent-pill-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* App 端智能体选择面板（底部抽屉）：大行距单选列表（48px 触达行），
+    全局 Drawer 玻璃规则（body .ant-drawer .ant-drawer-content）自然覆盖 */
+.agent-sheet .ant-drawer-body {
+  padding: 8px 12px calc(14px + env(safe-area-inset-bottom));
+}
+.agent-sheet__list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.agent-sheet__row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 6px 14px;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--color-text-secondary);
+  font-size: 14px;
+  font-family: inherit;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+.agent-sheet__row--selected {
+  background: var(--color-primary-bg);
+  border-color: color-mix(in srgb, var(--color-primary) 25%, transparent);
+  color: var(--color-text);
+}
+.agent-sheet__name {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.agent-sheet__check {
+  flex-shrink: 0;
+  color: var(--color-primary);
+}
 /* 显示密度菜单项（简洁|详细）：文本 + 后置裸 ✔（无 Checkbox 框体，主色高亮） */
 .display-mode-item {
   display: inline-flex;

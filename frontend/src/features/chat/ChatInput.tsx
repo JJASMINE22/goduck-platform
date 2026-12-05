@@ -14,13 +14,14 @@
     ListChecks 图标开关，发送后随回合折叠清空。能力驱动（准则 F2）：仅当当前智能体
     启用按需 rubric（rubric-capability）时显示——未启用时没有中间件消费该字段，
     常驻模式的准则已写死。 */
-import { Button, Flex, Input, Select, Tooltip, Typography, Upload } from 'antd'
+import { Button, Drawer, Flex, Input, Select, Tooltip, Typography, Upload } from 'antd'
 import { type ReactNode, useRef, useState } from 'react'
 import {
   AlertCircle,
   AudioLines,
   BookOpen,
   Bot,
+  Check,
   ChevronUp,
   FileText,
   ListChecks,
@@ -125,8 +126,11 @@ export function ChatInput({
   // 智能体下拉展开态：展开时强制隐藏外层 Tooltip——composer 钉在页面底部，
   // 下拉向上弹出恰与 placement="top" 的提示浮窗同域重叠（Tooltip 层级 1060 >
   // 下拉 1050，覆盖列表项、抢占点击），"提示与列表同时显示"导致无法选中。
-  // 悬停仍显示提示，左键展开仅显示列表。
+  // 悬停仍显示提示，左键展开仅显示列表。（web 分支；App 端无 Tooltip）
   const [agentOpen, setAgentOpen] = useState(false)
+  // App 端智能体选择面板（底部抽屉）展开态：抽屉满屏蒙层 + 大行距列表，
+  // 不依赖 rc-select 下拉弹层的对齐/翻转/层级，也不与软键盘竞争视口
+  const [agentSheetOpen, setAgentSheetOpen] = useState(false)
 
   // —— 附件（能力按当前选中智能体派生；query key 含 agentId，切换即重拉） ——
   const cap = useAttachmentCapability(sessionId, selectedAgentId)
@@ -152,15 +156,14 @@ export function ChatInput({
   const recording = voiceState === 'recording'
   const transcribing = voiceState === 'transcribing'
 
-  // —— 智能体选择器（会话-智能体解耦 §4.4）：逐回合选择，切换即重拉能力 ——
-  // App 端触屏适配：middle 尺寸（32px 触达档，对齐工具条其余 32px 控件；
-  // small 仅 24px 且箭头/内边距区不是有效点击区）+ 下拉恒向上弹（composer
-  // 钉屏底，默认 bottomLeft 要靠运行时翻转，键盘弹起竞态下会扎进键盘区）。
-  // 不包 Tooltip：触屏无 hover 语义，合成 hover 在点选后无 mouseleave、
-  // 浮层常驻选择器上方（也正是与下拉同域抢点击的老问题域）。
+  // —— 智能体选择器（web 分支实体，§4.4 会话-智能体解耦）：逐回合选择，切换即重拉能力 ——
+  // App 端改走底部抽屉面板（下方 agentSheet + 触发 pill）：WebView 里 rc-select
+  // 下拉弹层的对齐/运行时翻转/层级与软键盘引起的视口变化互相竞争，真机反复
+  // 不可点中；抽屉为满屏蒙层 + 大行距列表，打开前显式 blur 收键盘，彻底解耦。
+  // 此 Select 仅 web 渲染（App 分支不挂载）。
   const agentSelect = (
     <Select
-      size={IS_APP ? 'middle' : 'small'}
+      size="small"
       variant="borderless"
       className="chat-composer__agent-select"
       value={selectedAgentId ?? undefined}
@@ -171,7 +174,6 @@ export function ChatInput({
       notFoundContent={<Typography.Text type="secondary">暂无可用（活跃聊天）智能体</Typography.Text>}
       suffixIcon={<Bot size={14} />}
       popupMatchSelectWidth={false}
-      placement={IS_APP ? 'topLeft' : undefined}
       onOpenChange={setAgentOpen}
     />
   )
@@ -204,6 +206,8 @@ export function ChatInput({
   // 智能体选择门（§4.4 空会话）：未选择且无 last_agent_id 时能力端点全关降级，
   // 发送必须先完成选择（后端发送门同样 409 兜底，双保险）
   const hasAgent = !!selectedAgentId
+  // App 触发 pill 显示名（当前选中智能体；未选回落占位文案）
+  const selectedAgentName = agents.find((a) => a.id === selectedAgentId)?.name
   // 麦克风闸门（与 press() 内部守卫同源）：连接就绪 + 会话空闲 + 无进行中的语音回合
   // + 已选智能体（语音回合同走 send 写者解析，空会话无 last 可回落）
   const micDisabled = !voice.ready || voiceState !== 'idle' || status !== 'idle' || !hasAgent
@@ -365,10 +369,25 @@ export function ChatInput({
           {/* 智能体选择器（会话-智能体解耦 §4.4）：逐回合选择，切换即重拉能力。
               门禁（流式生成中 / HITL 悬空期且 last 可解析）禁用；last 悬空时
               悬空期保持可选——为"选中新智能体回撤悬空回合"留逃生路径。
-              实体见上方 agentSelect（App 触屏适配）；Tooltip 仅 web 包装
-              （展开时强制隐藏的防重叠逻辑保留在下方 open 派生） */}
+              web：Tooltip + Select（展开强制隐藏提示浮窗防重叠）；App：触发
+              pill → 底部抽屉大行距列表（见 agentSelect 声明处注释） */}
           {IS_APP ? (
-            agentSelect
+            <button
+              type="button"
+              className="chat-composer__agent-pill"
+              disabled={agentLocked || !agents.length}
+              onClick={() => {
+                // 先收键盘再开面板：软键盘引起的视口变化与弹层竞态彻底解耦
+                taRef.current?.blur()
+                setAgentSheetOpen(true)
+              }}
+            >
+              <Bot size={14} />
+              <span className="chat-composer__agent-pill-name">
+                {selectedAgentName ?? (agents.length ? '选择智能体' : '暂无可用智能体')}
+              </span>
+              <ChevronUp size={13} />
+            </button>
           ) : (
             <Tooltip
               title={agentLocked ? (agentLockedReason ?? '当前回合进行中，暂不可切换智能体') : '选择本回合使用的智能体'}
@@ -494,6 +513,45 @@ export function ChatInput({
           )}
         </Flex>
       </Flex>
+
+      {/* App 端智能体选择面板（底部抽屉）：满屏蒙层 + 大行距单选列表，
+          见 agentSelect 声明处注释——web 走 Select，不渲染本面板 */}
+      {IS_APP ? (
+        <Drawer
+          placement="bottom"
+          open={agentSheetOpen}
+          onClose={() => setAgentSheetOpen(false)}
+          title="选择本回合的智能体"
+          rootClassName="agent-sheet"
+          styles={{ wrapper: { height: 'auto', maxHeight: '72vh' } }}
+        >
+          {agents.length === 0 ? (
+            <Typography.Text type="secondary">暂无可用（活跃聊天）智能体</Typography.Text>
+          ) : (
+            <div className="agent-sheet__list" role="listbox">
+              {agents.map((a) => {
+                const sel = a.id === selectedAgentId
+                return (
+                  <button
+                    key={a.id}
+                    type="button"
+                    className={`agent-sheet__row${sel ? ' agent-sheet__row--selected' : ''}`}
+                    role="option"
+                    aria-selected={sel}
+                    onClick={() => {
+                      onSelectAgent(a.id)
+                      setAgentSheetOpen(false)
+                    }}
+                  >
+                    <span className="agent-sheet__name">{a.name}</span>
+                    {sel ? <Check size={16} className="agent-sheet__check" /> : null}
+                  </button>
+                )
+              })}
+            </div>
+          )}
+        </Drawer>
+      ) : null}
     </div>
   )
 }
