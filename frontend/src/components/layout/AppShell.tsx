@@ -6,11 +6,12 @@
 
    窄视口自适应（断点与 hooks/useMediaQuery.ts 同源；纯展示降级见 index.css
    「窄视口自适应」段）：
-   - ≤1100px（narrow）：侧栏自动折叠为图标轨（collapsed = 用户显式意图 ?? 断点
-     默认——纯派生无 effect；手动开合固化为意图，跨断点保留）；
-   - ≤768px（compact）：侧栏整体改左缘抽屉（CompactNav：汉堡钮 + 抽屉自持开合
-     态，断点离开即卸载销毁，无残留重开）；
-   - 外壳 padding/gap 走 .app-shell/.app-main 类规则（内联样式无法被断点覆写）。 */
+    - ≤1100px（narrow）：侧栏自动折叠为图标轨（collapsed = 用户显式意图 ?? 断点
+      默认——纯派生无 effect；手动开合固化为意图，跨断点保留）；
+    - ≤768px（compact）：侧栏整体改左缘抽屉（CompactNav：汉堡钮 + 抽屉自持开合
+      态，断点离开即卸载销毁，无残留重开；形态对齐 App 端图标轨窄卡——80px
+      仅图标 + 悬浮圆角玻璃卡，见 index.css .app-drawer-sider 段）；
+    - 外壳 padding/gap 走 .app-shell/.app-main 类规则（内联样式无法被断点覆写）。 */
 import { Button, Drawer, Layout } from 'antd'
 import { useState, type ReactNode } from 'react'
 import { Outlet } from 'react-router-dom'
@@ -19,7 +20,6 @@ import { Sidebar } from './Sidebar'
 import { Topbar } from './Topbar'
 import { ErrorBoundary } from '@/components/feedback/ErrorBoundary'
 import { BREAKPOINTS, useMediaQuery } from '@/hooks/useMediaQuery'
-import { IS_APP } from '@/lib/appEnv'
 
 const { Sider, Header, Content } = Layout
 
@@ -27,8 +27,13 @@ const { Sider, Header, Content } = Layout
     到 body，不受 Header overflow:hidden 裁切）。开合态自持——断点离开 compact
     时本组件随条件渲染卸载，抽屉状态随之销毁，回到紧凑屏不会残留重开。
     抽屉不渲染 antd 自带头部（closable=false 且无 title 即无 header）：浅色主题下
-    头部条与品牌带同色连片，视觉多出一条上带致 logo 显得偏坠；关闭钮（✕）改由
-    Sidebar 品牌带左缘承载（onCloseDrawer 传入）。 */
+    头部条与品牌带同色连片，视觉多出一条上带致 logo 显得偏坠；关闭走点蒙层/
+    选中菜单（品牌带左缘 ✕ 仍注入，但图标轨形态下被 CSS 隐藏省纵向空间，
+    见 index.css .app-drawer-sider 段）。
+    形态对齐 App 端设计：图标轨窄卡（80px，仅图标无文字，logo 缩小）——
+    web 竖屏与 App 同一份设计语言；悬浮圆角玻璃卡的成像规则在 index.css
+    （.app-drawer-sider 仅随本组件挂载，只在 compact/App 断点存在，
+    规则无需 data-app 限定即不触达宽屏）。 */
 function CompactNav(): ReactNode {
   const [open, setOpen] = useState(false)
   return (
@@ -50,14 +55,14 @@ function CompactNav(): ReactNode {
            body .ant-drawer .ant-drawer-content 玻璃底在画白矩形）。 */
         rootClassName="app-drawer-sider"
         placement="left"
-        /* App 端：图标轨窄卡（仅图标无文字，logo 缩小）；web 紧凑屏保持全宽列表 */
-        width={IS_APP ? 80 : 288}
+        /* 图标轨窄卡（App / web 竖屏同一设计）：仅图标无文字，logo 缩小 */
+        width={80}
         open={open}
         onClose={() => setOpen(false)}
         closable={false}
         styles={{ body: { padding: 0 } }}
       >
-        <Sidebar collapsed={IS_APP} onNavigate={() => setOpen(false)} onCloseDrawer={() => setOpen(false)} />
+        <Sidebar collapsed onNavigate={() => setOpen(false)} onCloseDrawer={() => setOpen(false)} />
       </Drawer>
     </>
   )

@@ -4,7 +4,8 @@
  * <html data-app="1"> 供 CSS App 模式覆写；业务侧经 IS_APP 读取。
  * App 模式语义（与 web 同一份 bundle，仅展示面收窄）：
  * - 会话阅读缺省 concise（工具链观测不进时间线）
- * - Qwen 式会话排版（无头像 / 气泡近乎顶满 / 去彩色辉光描边，见 index.css）
+ * - Qwen 式会话排版（无头像 / 气泡近乎顶满 / 去彩色辉光描边，见 index.css；
+ *   web 竖屏 compact≤768px 有同款镜像段，两侧排布需同步修改）
  * - 智能体管理面只读（编辑入口隐藏 + 路由守卫兜底） */
 declare global {
   interface Window {

@@ -5653,7 +5653,9 @@ body .ant-select-dropdown .ant-select-item-option-active:not(.ant-select-item-op
      智能体编辑器改「画布 + 模块/详情抽屉」形态（AgentEditorPage JS 驱动）；
      本节 CSS 只承担纯展示降级。
    - ≤768px（compact，手机竖屏）：侧栏改抽屉（AppShell）、间距收紧、表格横滚、
-     输入 16px 防 iOS 聚焦缩放。
+     输入 16px 防 iOS 聚焦缩放；此档对齐 App 端设计——侧栏抽屉为悬浮圆角玻璃
+     图标轨窄卡（.app-drawer-sider 段），会话排版为 Qwen 式无头像满幅气泡
+     （文件末「Web 竖屏会话排版」段）。
    触屏（hover:none）与断点正交：消息回撤、文件树行操作等 hover 显形 affordance
    在无悬停环境常显，否则触屏用户永远够不到。 */
 
@@ -5667,12 +5669,9 @@ body .ant-select-dropdown .ant-select-item-option-active:not(.ant-select-item-op
   gap: 10px;
 }
 
-/* 紧凑屏侧栏抽屉：近实底（两主题同源 token，透出被遮内容会干扰菜单阅读），
-   右缘细分隔线延续模块卡边界语言；body 零内边距让 Sidebar 自管排版 */
-.app-drawer-sider .ant-drawer-content {
-  background: var(--glass-solid);
-  border-inline-end: 1px solid var(--color-border-soft);
-}
+/* 紧凑屏侧栏抽屉 body：零内边距让 Sidebar 自管排版。卡面成像不再在此设近实底
+    ——抽屉已改悬浮圆角玻璃卡（见下方 .app-drawer-sider 悬浮卡段：wrapper 承担
+    玻璃面，content 透明让位），近实底/右缘分隔线是全高贴边抽屉时代的遗产 */
 .app-drawer-sider .ant-drawer-body {
   padding: 0;
   display: flex;
@@ -5789,11 +5788,15 @@ body .ant-select-dropdown .ant-select-item-option-active:not(.ant-select-item-op
 
 /* ============================================================
    App 壳模式（html[data-app]，鸿蒙 ArkWeb 注入标记）—— 移动端专项。
-   全部规则经 data-app 限定：浏览器/桌面布局零影响。
+   会话流规则经 data-app 限定：浏览器/桌面布局零影响；web 竖屏（compact）
+   的同款对齐见文件末「Web 竖屏会话排版」段（媒体查询作用域，互不重叠）。
    - 触屏点按去蓝色高亮（tap-highlight 透明——移动浏览器同样受益）
    - 会话流（参考 Qwen App）：无头像、回合近乎顶满、气泡去彩色辉光描边，
      仅以背景色区分用户/智能体；角色 Tag 与回合导航浮钮不渲染
    - 竖排字兜底：窄容器长词按词断行，不折成单字竖排
+   抽屉侧栏段（图标轨/悬浮卡）不经 data-app 限定：.app-drawer-sider 根类
+   随 CompactNav 只在 compact(≤768px)/App 挂载，宽屏不渲染该 DOM——
+   App 与 web 竖屏共用同一份圆角卡设计，天然零宽屏影响。
    ============================================================ */
 html {
   -webkit-tap-highlight-color: transparent;
@@ -5911,21 +5914,22 @@ body .app-drawer-sider .ant-menu-item:not(.ant-menu-item-selected):hover {
   background: var(--glass-sel-base);
   border-radius: 10px;
 }
-/* App 图标轨：条目胶囊化（居中 56px 圆角块 + 间距），去左侧色条改对称玻璃描边 */
-html[data-app] .app-drawer-sider .ant-menu-inline-collapsed > .ant-menu-item {
+/* 图标轨（App / web 竖屏同形）：条目胶囊化（居中 56px 圆角块 + 间距），
+    去左侧色条改对称玻璃描边 */
+body .app-drawer-sider .ant-menu-inline-collapsed > .ant-menu-item {
   width: 56px;
   margin: 3px auto;
 }
 /* 图标轨隐藏分组标签（应用/配置/管理）：antd v5 折叠态并不自动隐去 group title
     （与 rc-menu 老行为不同），11px 小字夹在图标行间徒增噪音——纯图标轨语义 */
-html[data-app] .app-drawer-sider .ant-menu-item-group-title {
+body .app-drawer-sider .ant-menu-item-group-title {
   display: none;
 }
-html[data-app] .app-drawer-sider .ant-menu-item.ant-menu-item-selected {
+body .app-drawer-sider .ant-menu-item.ant-menu-item-selected {
   border-left: 1px solid var(--glass-border-strong);
   border-radius: 16px;
 }
-html[data-app] .app-drawer-sider .ant-menu-item:not(.ant-menu-item-selected):hover {
+body .app-drawer-sider .ant-menu-item:not(.ant-menu-item-selected):hover {
   border-radius: 16px;
 }
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
@@ -5946,8 +5950,9 @@ body .ant-input-affix-wrapper > input.ant-input {
   -webkit-text-fill-color: var(--color-text);
 }
 
-/* 图标轨抽屉：关闭钮不渲染（点蒙层/选中菜单即关，省出纵向空间） */
-html[data-app] .app-drawer-sider .sider-toggle {
+/* 图标轨抽屉（App / web 竖屏）：关闭钮不渲染（点蒙层/选中菜单即关，
+    省出纵向空间） */
+body .app-drawer-sider .sider-toggle {
   display: none;
 }
 
@@ -5975,17 +5980,18 @@ html[data-app] .msg-in {
   content-visibility: visible;
 }
 
-/* 侧边导航：App 端抽屉改竖向悬浮玻璃卡（顶栏 .app-glass 卡语言的竖向版）。
-    关键在 bottom 归 auto：antd 对左位抽屉 wrapper 锚定 top:0+bottom:0，
-    height:auto 时被双锚拉满整列——虽有 margin 也只是"贴边高矩形"（悬浮感
-    丧失的根因）；解除 bottom 后高度才真正随内容（品牌带 + 图标轨 + 用户
-    钮），超长由菜单区内滚承接（max-height 封顶）。四周 12px 间隙脱边悬浮
-    （顶部 64px 让位顶栏）；表面换顶栏同款玻璃配方（半透 + 取景 blur +
-    rim 高光 + 描边），antd 自带的近实底 content 面在 App 端透明让位。
+/* 侧边导航抽屉（App / web 竖屏同款）：竖向悬浮玻璃圆角卡（顶栏 .app-glass
+    卡语言的竖向版）。关键在 bottom 归 auto：antd 对左位抽屉 wrapper 锚定
+    top:0+bottom:0，height:auto 时被双锚拉满整列——虽有 margin 也只是"贴边
+    高矩形"（悬浮感丧失的根因）；解除 bottom 后高度才真正随内容（品牌带 +
+    图标轨 + 用户钮），超长由菜单区内滚承接（max-height 封顶）。四周 12px
+    间隙脱边悬浮（顶部 64px 让位顶栏）；表面换顶栏同款玻璃配方（半透 +
+    取景 blur + rim 高光 + 描边），antd 自带的近实底 content 面透明让位。
     antd 放置规则还向 wrapper 写投影（左位单侧投影）——!important 压过，
     与 .app-shell .app-glass 的 background !important 同一防御理由。
-    点击即切换（无 label 冒出）由 Sidebar 侧 tooltip 关闭承担（TSX）。 */
-html[data-app] .app-drawer-sider .ant-drawer-content-wrapper {
+    App 端点按即切换（无 label 冒出）由 Sidebar 侧 tooltip 关闭承担（TSX）；
+    web 竖屏悬停 label 提示保留（鼠标可达，图标轨可发现性兜底）。 */
+body .app-drawer-sider .ant-drawer-content-wrapper {
   bottom: auto !important;
   height: auto !important;
   max-height: calc(100% - 76px);
@@ -6001,19 +6007,117 @@ html[data-app] .app-drawer-sider .ant-drawer-content-wrapper {
     0 12px 40px rgba(0, 0, 0, 0.18) !important;
   overflow: hidden;
 }
-html[data-app] .app-drawer-sider .ant-drawer-content {
+body .app-drawer-sider .ant-drawer-content {
   /* 透明 + 去 blur：面板成像统一由 wrapper 承担（全局 body .ant-drawer
-     .ant-drawer-content 玻璃规则在此让位，避免双层磨砂） */
+      .ant-drawer-content 玻璃规则在此让位，避免双层磨砂） */
   background: transparent;
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
 }
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  html[data-app] .app-drawer-sider .ant-drawer-content-wrapper {
+  body .app-drawer-sider .ant-drawer-content-wrapper {
     background: var(--glass-solid);
   }
 }
-html[data-app] .app-drawer-sider .ant-drawer-mask {
+body .app-drawer-sider .ant-drawer-mask {
   background: rgba(0, 0, 0, 0.08);
+}
+
+/* ============================================================
+   Web 竖屏会话排版（≤768px compact，手机竖屏）—— 对齐 App 端设计。
+   与上方「App 壳模式」会话流规则同一套 Qwen 式排版的 web 竖屏镜像：
+   无头像、回合近乎顶满、气泡扁平化（去彩色辉光描边，仅以背景色区分
+   用户/智能体）。两处规则刻意并行而非合并（媒体查询无法并入选择器，
+   同一声明双份 + 交叉引用注释是本文件 hover:none / data-app 双保险段的
+   既有先例）；改动排布时两段需同步。
+
+   作用域与克制（对齐的范围边界，改动前先读）：
+   - 仅 compact 断点（≤768px，与 hooks/useMediaQuery BREAKPOINTS.compact
+     同源）——narrow（平板竖屏/窄桌面 768~1100px）保持现状，宽屏零影响；
+   - gd-md 字号 / 断词兜底用 .chat-panel 前缀收窄到会话页（App 段是
+     data-app 全域，web 侧仅对齐会话页语义，不外溢到配置/管理页）；
+   - 不镜像的 App 行为（有意保留 web 交互模型）：玻璃 dock 滚动沉降与
+     拖拽手柄、回合导航浮钮（turn-rail-dock）、智能体下拉触屏加大、
+     折叠 Tooltip 关闭——触屏相关的常显操作条已由 (hover:none) 段覆盖。
+   ============================================================ */
+@media (max-width: 768px) {
+  /* 头像退场：无头像设计（App 同款） */
+  .chat-avatar {
+    display: none;
+  }
+  /* 对齐 App 段的 gap 归零（.msg-in 的 gap 为 antd Flex 内联 10px，
+      CSS 不可覆写——头像隐藏后单可见子项，gap 本就无处生效，此处仅
+      声明意图并在未来移除内联时兜底） */
+  .msg-in {
+    gap: 0;
+  }
+  /* 回合近乎顶满：去掉 80%/94% 限宽，气泡吃满阅读列（App 同款扩大观感） */
+  .msg-turn {
+    max-width: 100%;
+  }
+  /* 气泡扁平化：去辉光描边/投影/入场辉光动画/玻璃折射，圆角 14px，
+      仅以背景色区分用户（primary-bg）/智能体（elevated） */
+  .chat-bubble {
+    border: none;
+    border-radius: 14px;
+    box-shadow: none;
+    animation: none;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+  .chat-bubble:hover {
+    border-color: transparent;
+    box-shadow: none;
+  }
+  .chat-bubble--user {
+    background: var(--color-primary-bg);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+  .chat-bubble--agent {
+    background: var(--color-bg-elevated);
+  }
+  /* 尾部呼吸辉光动画关闭（须与 (0,2,0) 的 nth-last-child 授权规则同形对抗，
+      单靠 .chat-bubble { animation: none } 压不过授权选择器） */
+  .msg-in:nth-last-child(-n + 8) .chat-bubble {
+    animation: none;
+  }
+  /* 角色 Tag（主代理/子代理）退场：无头像排版下 App 不渲染，归属信息
+      交给会话页头与思考块 label */
+  .chat-bubble .ant-tag {
+    display: none;
+  }
+  /* 竖排字兜底（App 同款）：窄容器长词按词断行，不折成单字竖排 */
+  .chat-panel .gd-md,
+  .chat-bubble,
+  .chat-thinking__body,
+  .chat-thinking__md {
+    min-width: 0;
+    overflow-wrap: break-word;
+  }
+  /* 会话列/输入区贴近屏幕边沿（气泡满幅观感；覆盖窄面板 10px 留白档）；
+      底部让位余量与 App 一致（+20px 呼吸，末条消息不被玻璃面板视觉截断） */
+  .chat-panel__column {
+    padding-left: 4px;
+    padding-right: 4px;
+    padding-bottom: calc(var(--composer-h, 96px) + 20px);
+  }
+  .chat-panel__composer {
+    padding: 3px 6px 8px;
+  }
+  /* 滚动槽双侧预留取消：手机为覆盖式滚动条，stable gutter 只产生死边缝，
+      气泡真正贴边 */
+  .chat-panel__scroll {
+    scrollbar-gutter: auto;
+  }
+  /* 会话正文微放大（移动屏阅读；仅会话页，App 段为 data-app 全域） */
+  .chat-panel .gd-md {
+    font-size: 15px;
+  }
+  /* 渲染正确性优先（App 同款取舍）：关闭视口外条目的渲染裁剪——触屏
+      常显操作条/圆角场景有截断风险，长会话性能代价可接受 */
+  .msg-in {
+    content-visibility: visible;
+  }
 }
 
