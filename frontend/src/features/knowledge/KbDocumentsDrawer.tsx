@@ -380,6 +380,7 @@ export function KbDocumentsDrawer({
       onClose={onClose}
       width={drawerWidth}
       destroyOnClose
+      rootClassName="kb-drawer"
       styles={{ body: { padding: 16, position: 'relative' } }}
     >
       {/* 左边缘拖拽调宽手柄：默认隐形，悬停 / 拖拽时浮现 grip；双击重置为默认宽度 */}

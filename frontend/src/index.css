@@ -4131,6 +4131,50 @@ body .ant-drawer .ant-drawer-mask {
   body .ant-drawer .ant-drawer-content { background: var(--glass-solid); }
 }
 
+/* ===== 统一圆角卡片弹层（CardModal，轻编辑族居中弹卡）=====
+   模型 / 向量 / 知识库 / MCP / 技能 / 个人中心的编辑弹层：成像配方与
+   .kb-ev-modal（证据 viewer）同源——大圆角 + 深度取景 + rim 高光 + 双层柔影，
+   遮罩轻磨砂；头部/底部融进玻璃体（透明 + 去分割线），表单直接铺在玻璃面。
+   选择器带 body 前缀与上 Drawer 玻璃段同约定：portal 到 body，(0,3,0) 稳压
+   antd 运行时注入的实白底。 */
+body .card-modal-root .ant-modal-mask {
+  backdrop-filter: blur(6px) saturate(1.15);
+  -webkit-backdrop-filter: blur(6px) saturate(1.15);
+}
+body .card-modal .ant-modal-content {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid var(--glass-border);
+  border-radius: 20px;
+  background: var(--glass-bg);
+  backdrop-filter: blur(20px) saturate(1.8);
+  -webkit-backdrop-filter: blur(20px) saturate(1.8);
+  box-shadow:
+    inset 0 1px 0 var(--glass-rim-bright),
+    inset 0 -1px 1px var(--glass-rim-soft),
+    0 4px 12px rgba(60, 64, 67, 0.12),
+    0 24px 64px rgba(60, 64, 67, 0.16);
+}
+body .card-modal .ant-modal-header,
+body .card-modal .ant-modal-footer {
+  background: transparent;
+}
+body .card-modal .ant-modal-close:hover {
+  background: var(--glass-bg);
+  border-radius: 10px;
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  body .card-modal .ant-modal-content { background: var(--color-bg-elevated); }
+}
+
+/* 知识库文档管理抽屉：保留宽幅侧滑形态（重工作台分工），仅前缘圆角与
+   CardModal 同族统一（右贴边抽屉 → 左缘 20px；overflow 裁切让圆角成像
+   干净。拖宽手柄热区在 body 内（left:0 / width:10px），不受裁切影响） */
+body .kb-drawer .ant-drawer-content {
+  border-radius: 20px 0 0 20px;
+  overflow: hidden;
+}
+
 /* 浏览器自动填充：内嵌千像素实底整体盖掉 Chromium 强制淡蓝底（不再依赖
    background-clip:text 裁字形——ArkWeb/移动端实测会出现字形发灰），文字色
    显式钉到正文色，保证输入内容恒比占位提示醒目 */

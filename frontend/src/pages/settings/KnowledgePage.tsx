@@ -6,7 +6,7 @@
     - 能力驱动（F2）：后端 kb_enabled=false 时路由未挂载（接口 404），本页依据
       全局能力开关（/health → capabilities）降级为禁用态提示。
     - 文档管理（上传/手动解析/检索）在抽屉 KbDocumentsDrawer 内完成。 */
-import { App as AntApp, Button, Drawer, Flex, Form, Input, Popconfirm, Select, Table, Tag, Tooltip } from 'antd'
+import { App as AntApp, Button, Flex, Form, Input, Popconfirm, Select, Table, Tag, Tooltip } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import { useState, type ReactNode } from 'react'
 import { FolderOpen, Pencil, Plus, Trash2 } from 'lucide-react'
@@ -14,6 +14,7 @@ import { useCapabilities } from '@/hooks/useCapabilities'
 import { useCreateKb, useDeleteKb, useKnowledgeBases, useUpdateKb } from '@/hooks/useKnowledge'
 import { useEmbeddings } from '@/hooks/useEmbeddings'
 import { useCurrentUser } from '@/store/userStore'
+import { CardModal } from '@/components/layout/CardModal'
 import { PageContainer } from '@/components/layout/PageContainer'
 import { EmptyState, ErrorState, PageLoading } from '@/components/feedback/states'
 import { formatDateTime } from '@/lib/format'
@@ -267,13 +268,13 @@ export function KnowledgePage(): ReactNode {
         />
       )}
 
-      {/* 新建/编辑抽屉：es_index_name 不可改；换绑向量模型为破坏性变更（有文档须确认重置） */}
-      <Drawer
+      {/* 居中圆角卡片弹层（统一弹层族）：es_index_name 不可改；换绑向量模型为
+          破坏性变更（有文档须确认重置） */}
+      <CardModal
         title={editing ? `编辑知识库：${editing.name}` : '新建知识库'}
         open={open}
         onClose={() => setOpen(false)}
         width={460}
-        destroyOnClose
         footer={
           <Flex justify="flex-end" gap={8}>
             <Button onClick={() => setOpen(false)}>取消</Button>
@@ -328,7 +329,7 @@ export function KnowledgePage(): ReactNode {
             />
           </Form.Item>
         </Form>
-      </Drawer>
+      </CardModal>
 
       {/* 文档管理抽屉：上传/列表/检索/重建索引。key=kb.id：切换知识库时整体
           重挂载，检索调试的 query/results/viewer 状态随库切换清空，杜绝 A 库

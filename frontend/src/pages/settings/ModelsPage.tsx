@@ -6,7 +6,7 @@
    placeholder 与 label tooltip；api_key 用 SecretInput（* 紧凑掩码）；
    参数区为行式配置面板（paramRow：label 定宽列 + 控件紧随，现代 LLM
    配置风格），思考模式三态用 Radio 按钮组。 */
-import { App as AntApp, Button, Divider, Drawer, Flex, Form, Input, InputNumber, Popconfirm, Radio, Switch, Table, Tag, Tooltip } from 'antd'
+import { App as AntApp, Button, Divider, Flex, Form, Input, InputNumber, Popconfirm, Radio, Switch, Table, Tag, Tooltip } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import { useState, type ReactNode } from 'react'
 import { Pencil, Plug, Plus, Trash2 } from 'lucide-react'
@@ -17,6 +17,7 @@ import {
   useTestModel,
   useUpdateModel,
 } from '@/hooks/useModels'
+import { CardModal } from '@/components/layout/CardModal'
 import { PageContainer } from '@/components/layout/PageContainer'
 import { EmptyState, ErrorState, PageLoading } from '@/components/feedback/states'
 import { SecretInput } from '@/components/form/SecretInput'
@@ -308,12 +309,12 @@ export function ModelsPage(): ReactNode {
         />
       )}
 
-      <Drawer
+      {/* 居中圆角卡片弹层（统一弹层族）：字段量 ≤10 的轻编辑形态 */}
+      <CardModal
         title={editing ? `编辑模型：${editing.name}` : '注册模型'}
         open={open}
         onClose={() => setOpen(false)}
         width={480}
-        destroyOnClose
         extra={
           <Tooltip title="测试连通性，不落库">
             <Button icon={<Plug size={14} />} loading={testModel.isPending} onClick={handleTest}>
@@ -405,7 +406,7 @@ export function ModelsPage(): ReactNode {
             <Switch />
           </Form.Item>
         </Form>
-      </Drawer>
+      </CardModal>
     </PageContainer>
   )
 }

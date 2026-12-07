@@ -1,11 +1,12 @@
 /* 当前用户菜单 —— 侧边栏底部身份芯片（登录态）：昵称常驻 + 管理员徽标，
-    Popover 承载个人中心 / 系统管理（管理员）/ 退出登录。
+    Popover 承载个人中心（直弹圆角卡，免跳页）/ 系统管理（管理员）/ 退出登录。
     原多身份切换器随登录体系退役：身份唯一且服务端推导。 */
 import { Avatar, Badge, Popover, Typography } from 'antd'
 import { useNavigate } from 'react-router-dom'
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Check, ChevronDown, KeyRound, LogOut, ShieldCheck, UserRound } from 'lucide-react'
 import { authApi } from '@/api/auth'
+import { ProfileModal } from '@/features/profile/ProfileModal'
 import { useCurrentUser } from '@/store/userStore'
 
 function MenuRow({
@@ -41,7 +42,15 @@ export function UserMenu({ collapsed = false }: { collapsed?: boolean }): ReactN
   const navigate = useNavigate()
   const user = useCurrentUser((s) => s.user)
   const clearUser = useCurrentUser((s) => s.clearUser)
+  // 菜单受控开合：行内点击直弹弹卡时先收 Popover（弹卡与菜单同屏会层级拥挤）
+  const [menuOpen, setMenuOpen] = useState(false)
+  const [profileOpen, setProfileOpen] = useState(false)
   if (!user) return null
+
+  const openProfile = () => {
+    setMenuOpen(false)
+    setProfileOpen(true)
+  }
 
   const handleLogout = async () => {
     try {
@@ -91,35 +100,40 @@ export function UserMenu({ collapsed = false }: { collapsed?: boolean }): ReactN
   )
 
   return (
-    <Popover
-      trigger="click"
-      placement={collapsed ? 'right' : 'top'}
-      arrow={false}
-      styles={{ body: { padding: 6, minWidth: 190 } }}
-      content={
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-          <div style={{ padding: '4px 8px 8px', borderBottom: '1px solid var(--color-border-soft)', marginBottom: 4 }}>
-            <Typography.Text strong style={{ fontSize: 13 }}>
-              {user.nickname}
-            </Typography.Text>
-            <div>
-              <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-                @{user.username}
-                {user.is_manager ? ' · 管理员' : ''}
+    <>
+      <Popover
+        trigger="click"
+        placement={collapsed ? 'right' : 'top'}
+        arrow={false}
+        open={menuOpen}
+        onOpenChange={setMenuOpen}
+        styles={{ body: { padding: 6, minWidth: 190 } }}
+        content={
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+            <div style={{ padding: '4px 8px 8px', borderBottom: '1px solid var(--color-border-soft)', marginBottom: 4 }}>
+              <Typography.Text strong style={{ fontSize: 13 }}>
+                {user.nickname}
               </Typography.Text>
+              <div>
+                <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                  @{user.username}
+                  {user.is_manager ? ' · 管理员' : ''}
+                </Typography.Text>
+              </div>
             </div>
+            <MenuRow icon={<UserRound size={14} />} label="个人中心" onClick={openProfile} />
+            {user.is_manager ? (
+              <MenuRow icon={<ShieldCheck size={14} />} label="系统管理" onClick={() => navigate('/admin')} />
+            ) : null}
+            <MenuRow icon={<KeyRound size={14} />} label="修改密码" onClick={openProfile} />
+            <MenuRow icon={<LogOut size={14} />} label="退出登录" danger onClick={handleLogout} />
           </div>
-          <MenuRow icon={<UserRound size={14} />} label="个人中心" onClick={() => navigate('/profile')} />
-          {user.is_manager ? (
-            <MenuRow icon={<ShieldCheck size={14} />} label="系统管理" onClick={() => navigate('/admin')} />
-          ) : null}
-          <MenuRow icon={<KeyRound size={14} />} label="修改密码" hint="个人中心" onClick={() => navigate('/profile')} />
-          <MenuRow icon={<LogOut size={14} />} label="退出登录" danger onClick={handleLogout} />
-        </div>
-      }
-    >
-      {chip}
-    </Popover>
+        }
+      >
+        {chip}
+      </Popover>
+      <ProfileModal open={profileOpen} onClose={() => setProfileOpen(false)} />
+    </>
   )
 }
 

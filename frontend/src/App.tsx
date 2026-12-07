@@ -13,7 +13,6 @@ import { useThemeStore } from '@/store/themeStore'
 import { RequireAuth, RequireManager, BlockInApp } from '@/components/routing/guards'
 import { AppShell } from '@/components/layout/AppShell'
 import { LoginPage } from '@/pages/auth/LoginPage'
-import { ProfilePage } from '@/pages/profile/ProfilePage'
 import { AdminPage } from '@/pages/admin/AdminPage'
 import { AgentsListPage } from '@/pages/agents/AgentsListPage'
 import { AgentEditorPage } from '@/pages/agents/AgentEditorPage'
@@ -58,7 +57,9 @@ function AppRoot(): ReactNode {
         <Route path="/settings/mcp" element={<McpPage />} />
         <Route path="/settings/skills" element={<SkillsPage />} />
         <Route path="/settings/knowledge" element={<KnowledgePage />} />
-        <Route path="/profile" element={<ProfilePage />} />
+        {/* 个人中心已改 Topbar 直弹圆角卡（UserMenu → ProfileModal）：
+            旧路由重定向兜底书签/历史入口 */}
+        <Route path="/profile" element={<Navigate to="/agents" replace />} />
         <Route path="/admin" element={<RequireManager><AdminPage /></RequireManager>} />
         <Route path="*" element={<NotFoundPage />} />
       </Route>

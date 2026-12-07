@@ -2,12 +2,13 @@
    上传支持目录结构：拖拽文件夹会递归展开，按相对路径（scripts/run.js）上传，
    后端在 <name>/ 下重建子目录并防目录穿越。
    界面只展示技能名；描述来自 SKILL.md frontmatter（GET /skills/{name}/description）。 */
-import { App as AntApp, Button, Form, Input, Modal, Popconfirm, Table, Tag } from 'antd'
+import { App as AntApp, Button, Flex, Form, Input, Popconfirm, Table, Tag } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type ReactNode } from 'react'
 import { FolderOpen, Plus, Trash2, Upload as UploadIcon } from 'lucide-react'
 import { useDeleteSkill, useSkills, useUploadSkill } from '@/hooks/useSkills'
 import { useCurrentUser } from '@/store/userStore'
+import { CardModal } from '@/components/layout/CardModal'
 import { PageContainer } from '@/components/layout/PageContainer'
 import { EmptyState, ErrorState, PageLoading } from '@/components/feedback/states'
 import { SkillDescriptionText } from '@/components/skills/SkillDescriptionText'
@@ -107,15 +108,24 @@ export function SkillsPage(): ReactNode {
   const removeEntry = (path: string) => setEntries((prev) => prev.filter((e) => e.path !== path))
 
   const handleUpload = async () => {
-    const v = await form.validateFields()
+    let v: { name: string }
+    try {
+      v = await form.validateFields()
+    } catch {
+      return // 校验失败：表单内联提示
+    }
     if (!entries.length) {
       toastError('请选择至少一个文件')
       return
     }
     // 拖拽整个技能文件夹时，顶层目录名与技能名相同 → 剥掉它；其余层级（scripts/ 等）保留
     const finalEntries = stripWrapperMatchingName(entries, v.name.trim())
-    await uploadSkill.mutateAsync({ name: v.name, files: finalEntries })
-    setOpen(false)
+    try {
+      await uploadSkill.mutateAsync({ name: v.name, files: finalEntries })
+      setOpen(false)
+    } catch {
+      // 接口错误由全局/hook 提示
+    }
   }
 
   const handleDelete = (record: SkillInfo) => {
@@ -206,15 +216,20 @@ export function SkillsPage(): ReactNode {
         />
       )}
 
-      <Modal
+      {/* 居中圆角卡片弹层（统一弹层族）：上传区 + 文件清单稍宽于常规表单卡 */}
+      <CardModal
         title="上传技能"
         open={open}
-        onCancel={() => setOpen(false)}
-        onOk={handleUpload}
-        okText="上传"
-        cancelText="取消"
-        confirmLoading={uploadSkill.isPending}
-        destroyOnClose
+        onClose={() => setOpen(false)}
+        width={560}
+        footer={
+          <Flex justify="flex-end" gap={8}>
+            <Button onClick={() => setOpen(false)}>取消</Button>
+            <Button type="primary" loading={uploadSkill.isPending} onClick={() => void handleUpload()}>
+              上传
+            </Button>
+          </Flex>
+        }
       >
         <Form<{ name: string }> form={form} layout="vertical">
           <Form.Item
@@ -298,7 +313,7 @@ export function SkillsPage(): ReactNode {
               浏览器展开并给每个 File 填充 webkitRelativePath（含子目录层级） */}
         <input ref={fileInputRef} type="file" multiple style={{ display: 'none' }} onChange={onPickFiles} />
         <input ref={setDirInput} type="file" style={{ display: 'none' }} onChange={onPickFolder} />
-      </Modal>
+      </CardModal>
     </PageContainer>
   )
 }

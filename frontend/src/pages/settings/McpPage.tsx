@@ -3,7 +3,6 @@
 import {
   App as AntApp,
   Button,
-  Drawer,
   Flex,
   Form,
   Input,
@@ -28,6 +27,7 @@ import {
   useRefreshMcp,
   useUpdateMcpServer,
 } from '@/hooks/useMcp'
+import { CardModal } from '@/components/layout/CardModal'
 import { PageContainer } from '@/components/layout/PageContainer'
 import { EmptyState, ErrorState, PageLoading } from '@/components/feedback/states'
 import { formatDateTime } from '@/lib/format'
@@ -371,12 +371,12 @@ export function McpPage(): ReactNode {
         </>
       )}
 
-      <Drawer
+      {/* 居中圆角卡片弹层（统一弹层族） */}
+      <CardModal
         title={editing ? `编辑服务：${editing.name}` : '注册 MCP 服务'}
         open={open}
         onClose={() => setOpen(false)}
         width={520}
-        destroyOnClose
         footer={
           <Flex justify="flex-end" gap={8}>
             <Button onClick={() => setOpen(false)}>取消</Button>
@@ -406,7 +406,7 @@ export function McpPage(): ReactNode {
             <Switch />
           </Form.Item>
         </Form>
-      </Drawer>
+      </CardModal>
     </PageContainer>
   )
 }
