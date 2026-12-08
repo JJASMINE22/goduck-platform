@@ -393,10 +393,19 @@ async function streamMessage(sessionId, body, handlers) {
   （`endedAt` 落戳，仅 live 流式有值）并转 Markdown 渲染。
 - **阅读模式（简洁 | 详细）**：composer 工具条图标钮 + Dropdown 单选列表（`DisplayModeToggle`，
   选中项文本后置裸 ✔ 主色高亮；图标随模式切换 Eye=详细 / EyeOff=简洁，状态即所见），纯客户端
-  展示偏好（`chatDisplayStore`，localStorage 持久化，缺省详细），后端零感知。简洁 = MessageList 时间线投影跳过工具调用卡
-  （含 kb_search 卡）；思考块、任务清单、用量徽标、文件变更卡、HITL 卡均不受影响。过滤只发生
-  在渲染层——chatStore 恒为全量超集，切换即时生效、可回溯（含流式进行中，切回详细已到达的
-  工具卡立即显影），回撤时间窗等存储层语义不变。归档/任务会话无 composer，沿用既有偏好展示。
+  展示偏好（`chatDisplayStore`，localStorage 持久化，缺省详细），后端零感知。
+  - 详细：思考块 / 工具调用卡（含 kb_search 卡）随气泡按时间平铺。
+  - 简洁：按回合投影（`turnGroups.ts`）——回合头部一行**过程条**（`TurnProcess`）：进行中只取景
+    当前环节（流式思考正文 / 执行中的工具卡），状态行原地刷新（正在思考 / 正在执行 {tool} /
+    等待审批 / 思考中，尾随已完成步数），历史环节不占版面；回合结束后折叠为过程摘要
+    （如「思考 12 秒 · 6 次工具」，点击展开完整明细）。回合内只保留**最终回复**气泡：其后仍有
+    工具调用的 content 属过程叙述，折入过程（模型在 content 后继续调用工具属 ReAct 循环常态，
+    「最终」只能事后判定，规则对 live 与历史回放统一）。不折叠的交付物：image_understand 卡、
+    文件变更卡、任务清单、用量徽标、HITL 卡。
+  - 投影只发生在渲染层——chatStore 恒为全量超集，切换即时生效、可回溯（含流式进行中，切回详细
+    已到达的过程立即平铺显影），回撤时间窗等存储层语义不变。归档/任务会话无 composer，沿用既有偏好展示。
+  - App 壳（ArkWeb，`IS_APP`）恒为简洁且无切换入口（`chatDisplayStore` 不读存储、拒切），即上述
+    取景 + 折叠形态；web 端同一会话切到「简洁」所见即 App 所见。
 - **输入区**：
   - 文本框 + 发送（禁用条件：`streamStatus !== idle && !== interrupted`；另：未选智能体的空会话禁发）。
   - **智能体选择器**（会话-智能体解耦）：composer 左下角，逐回合选择；切换即按新选中

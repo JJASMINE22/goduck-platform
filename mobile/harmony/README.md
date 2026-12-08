@@ -71,7 +71,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File mobile\harmony\tools\make_ic
 ## 功能清单（当前）
 
 - 首启服务地址引导 + 本机持久化（错误卡片可改址）
-- App 模式标记注入（`window.__GODUCK_APP__`，document-start 先行业务 bundle）：前端进入 App 展示面——Qwen 式会话排版（无头像/气泡顶满/无彩色边框）、阅读缺省简洁（工具链不展示）、智能体管理面只读
+- App 模式标记注入（`window.__GODUCK_APP__`，document-start 先行业务 bundle）：前端进入 App 展示面——Qwen 式会话排版（无头像/气泡顶满/无彩色边框）、会话阅读恒为简洁且无切换入口（工具链不平铺：运行时只显示当前环节，回合结束后折叠为一行可展开的摘要）、智能体管理面只读
 - 主题跟随系统（darkMode=Auto 透传 prefers-color-scheme + 壳层暗色资源；解决深色系统下上下端色差）
 - 全屏 ArkWeb 加载平台入口，加载进度浮层（进度环 + 百分比）
 - 主帧加载失败 → 错误卡片 + 一键重试 / 更改地址（弱网自恢复）

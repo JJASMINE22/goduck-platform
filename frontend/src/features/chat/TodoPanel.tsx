@@ -9,17 +9,8 @@ import { Flex, Typography } from 'antd'
 import { useState, type ReactNode } from 'react'
 import { ChevronDown, ChevronUp, Circle, CircleCheck, CircleDot, ListChecks } from 'lucide-react'
 import { useChatStore } from '@/store/chatStore'
+import { agentMeta } from './agentMeta'
 import type { TodoItem } from '@/types'
-
-/** 与 MessageList.agentMeta 一致的主/子代理标签（含 rubric 评审归一、任务 id 兜底剥离） */
-const NS_TASK_ID_RE = /:[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/
-
-function agentLabel(path: string): { label: string; color: string } {
-  if (path === 'root') return { label: '主代理', color: 'var(--color-role-agent-main)' }
-  const seg = (path.split('/').pop() ?? path).replace(NS_TASK_ID_RE, '')
-  if (seg === 'rubric-grader') return { label: '评审', color: 'var(--color-role-agent-sub)' }
-  return { label: `子代理 · ${seg}`, color: 'var(--color-role-agent-sub)' }
-}
 
 function TodoRow({ item }: { item: TodoItem }): ReactNode {
   const done = item.status === 'completed'
@@ -51,9 +42,9 @@ export function TodoPanel(): ReactNode {
   const doneCount = allTodos.filter((t) => t.status === 'completed').length
   const allDone = doneCount === allTodos.length
   const current = allTodos.find((t) => t.status === 'in_progress')
-  const mainColor = agentLabel(entries[0][0]).color
+  const mainColor = agentMeta(entries[0][0]).color
   const name =
-    entries.length === 1 ? `${agentLabel(entries[0][0]).label} · 任务清单` : `任务清单 · ${entries.length} 个代理`
+    entries.length === 1 ? `${agentMeta(entries[0][0]).label} · 任务清单` : `任务清单 · ${entries.length} 个代理`
 
   return (
     <div className="todo-panel">
@@ -69,7 +60,7 @@ export function TodoPanel(): ReactNode {
       {open ? (
         <div className="todo-panel__body">
           {entries.map(([agentPath, todos]) => {
-            const { label, color } = agentLabel(agentPath)
+            const { label, color } = agentMeta(agentPath)
             const agentDone = todos.filter((t) => t.status === 'completed').length
             return (
               <div key={agentPath} style={{ marginBottom: 6 }}>

@@ -1569,6 +1569,14 @@ pre,
 .msg-card--thinking-open {
   max-width: min(90%, 960px);
 }
+/* 简洁模式取景窗内的当前思考（ThinkingBlock live）：无折叠头、正文直出；幅宽同展开态，
+   限高收紧——回答草稿在其下增长，思考区不抢占过多视窗 */
+.msg-card--thinking-live {
+  max-width: min(90%, 960px);
+}
+.msg-card--thinking-live .chat-thinking__scroll {
+  max-height: min(38vh, 360px);
+}
 /* 滚动壳：限高（视口比例封顶，展开即可视约半屏）；流式展开时由 ThinkingBlock 贴底跟随（用户上滑即停跟） */
 .chat-thinking__scroll {
   max-height: min(52vh, 560px);
@@ -1782,6 +1790,66 @@ pre,
 @keyframes shimmer-breathe {
   0%, 100% { filter: brightness(1); }
   50% { filter: brightness(1.9) saturate(0.55); }
+}
+
+/* ===== 简洁模式过程条（回合过程取景窗 / 终态折叠摘要）=====
+   回合头部的轻量状态行：对齐内容列（头像 32 + gap 10，同 interrupted-notice），弱于任何
+   消息气泡。live 态随当前环节原地刷新（流光 + 脉动复用思考 / 工具的「进行中」语言）；
+   终态为可点摘要行，箭头随展开翻转。头像退场的排版（App 壳 / web 竖屏）同步取消左缩进
+   （见文件内两段镜像规则）。 */
+.turn-process {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: fit-content;
+  max-width: calc(100% - 42px);
+  min-width: 0;
+  margin: -4px 0 -6px 42px;
+  padding: 2px 6px 2px 0;
+  border: none;
+  border-radius: 6px;
+  background: none;
+  color: var(--color-text-tertiary);
+  font-family: inherit;
+  font-size: 12px;
+  line-height: 20px;
+  text-align: left;
+}
+.turn-process--expandable {
+  cursor: pointer;
+  transition: color 0.15s ease;
+}
+.turn-process--expandable:hover {
+  color: var(--color-text-secondary);
+}
+.turn-process--expandable:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 1px;
+}
+.turn-process__text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* 流光文本保持 inline：inline-block 原子盒无法参与省略号截断 */
+.turn-process .shimmer {
+  display: inline;
+}
+/* 活动文本取次级灰：三级灰经流光提亮后在亮色主题下近乎不可见 */
+.turn-process__activity {
+  color: var(--color-text-secondary);
+}
+.turn-process__owner {
+  margin-right: 4px;
+}
+.turn-process__chevron {
+  flex-shrink: 0;
+  transition: transform 0.2s ease;
+}
+.turn-process--expanded .turn-process__chevron {
+  transform: rotate(180deg);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -5854,6 +5922,11 @@ html[data-app] .chat-avatar {
 html[data-app] .msg-in {
   gap: 0;
 }
+/* 过程条取消内容列缩进（头像退场后无列可对齐；web 竖屏同款见文件末镜像段） */
+html[data-app] .turn-process {
+  margin-left: 0;
+  max-width: 100%;
+}
 /* 回撤操作条触屏同治（双保险——ArkWeb 对 (hover:none) media 的上报不可靠，
     data-app 域无条件生效）：常显 + 出 absolute 悬挂入常规流。层叠病灶与
     触屏版注释（上方 @media (hover:none) 块）同源：无 hover 提层时悬挂条
@@ -6094,6 +6167,11 @@ body .app-drawer-sider .ant-drawer-mask {
       声明意图并在未来移除内联时兜底） */
   .msg-in {
     gap: 0;
+  }
+  /* 过程条取消内容列缩进（App 同款：头像退场后无列可对齐） */
+  .turn-process {
+    margin-left: 0;
+    max-width: 100%;
   }
   /* 回合近乎顶满：去掉 80%/94% 限宽，气泡吃满阅读列（App 同款扩大观感） */
   .msg-turn {

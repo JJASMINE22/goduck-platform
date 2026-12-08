@@ -1,18 +1,22 @@
-/* 聊天消息流 —— 合并 chatStore.messages + toolCalls 按 createdAt 排序成统一时间线。
-    user/agent 气泡（按 agentPath 区分主/子代理，准则 F2 角色色）+ 工具调用折叠卡。
-    [Demo] 入场动画 / 头像 / 角色色带 / 流式打字指示 / 工具执行脉动。
+/* 聊天消息流 —— chatStore 全量超集之上的两种渲染投影（角色色 / 进行中语言见准则 F2、F7）。
+   - 详细：messages + toolCalls + fileChanges 按 createdAt 归并成统一时间线，user/agent 气泡、
+     思考块、工具调用折叠卡平铺。
+   - 简洁：按回合投影（turnGroups）——过程条 + 当前环节取景 + 最终回复。回合进行中只取景当前
+     环节（流式思考 / 执行中的工具卡），历史环节不占版面；终态过程条折叠为可展开的摘要行。
+     image_understand 卡（图像即交付物）与文件变更卡不折叠。
+   [Demo] 入场动画 / 头像 / 角色色带 / 流式打字指示 / 工具执行脉动。
 
-    阅读模式（简洁 | 详细，chatDisplayStore）：简洁 = 本投影跳过工具调用卡
-    （执行/返回观测）；store 恒为全量超集，切换即时生效、可回溯，存储层语义
-    （回撤时间窗 / usage 去重）不受影响——详见 store 文件头。
+   阅读模式（chatDisplayStore）只切换投影：数据恒在 store，切换即时生效、可回溯，回撤时间窗 /
+   usage 去重等存储层语义不受影响——详见 store 文件头。
 
-    性能（渲染隔离）：流式期间 store 每个合并批（≈30fps）都会更新 messages 引用，
-   本列表随之重渲染——但所有子项（气泡/思考块/工具卡/提示行）均为 memo 组件，
-   props 除正在增长的那条消息外全部引用稳定（ChatPage 侧已保证回调稳定），
-   历史消息在 token 流期间完全跳过重渲染（否则每批成本 = O(会话总内容)，
-   长会话吐字/滚动卡顿的主因）。timeline 构建同样入 useMemo。 */
+   性能（渲染隔离）：流式期间 store 每个合并批（≈30fps）都会更新 messages 引用，本列表随之
+   重渲染——但所有子项（气泡/思考块/工具卡/过程条）均为 memo 组件，props 除正在增长的那条消息
+   外全部引用稳定（ChatPage 侧已保证回调稳定；历史回合的过程条 props 为字符串 / 布尔），历史
+   回合在 token 流期间完全跳过重渲染（否则每批成本 = O(会话总内容)，长会话吐字/滚动卡顿的
+   主因）。两种投影都输出为同一层级的扁平子项——.msg-in:nth-last-child(-n + 8) 的入场 / 辉光
+   收敛规则按列表尾部计数，回合不可再包一层容器。timeline / 回合分组同样入 useMemo。 */
 import { Button, Collapse, Flex, Tag } from 'antd'
-import { type CSSProperties, type ReactNode, memo, useEffect, useMemo, useRef, useState } from 'react'
+import { type CSSProperties, type ReactNode, memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { BookOpen, Brain, OctagonX, Undo2 } from 'lucide-react'
 import { useChatStore } from '@/store/chatStore'
 import { useChatDisplayStore } from '@/store/chatDisplayStore'
@@ -25,6 +29,9 @@ import { KbSearchToolCard } from './KbSearchToolCard'
 import { ImageUnderstandToolCard } from './ImageUnderstandToolCard'
 import { isKbSearchTool } from './kbSearchTool'
 import { isImageUnderstandTool } from './imageUnderstandTool'
+import { agentMeta } from './agentMeta'
+import { buildTurnGroups, liveRows, resolveActivity, type ProcessStep, type TurnGroup } from './turnGroups'
+import { TurnProcess } from './TurnProcess'
 import type { KbRef, UUID } from '@/types'
 
 type TimelineItem =
@@ -32,15 +39,9 @@ type TimelineItem =
   | { kind: 'tool'; ts: number; data: ToolCallEntry }
   | { kind: 'files'; ts: number; data: FileChangeEntry[] }
 
-/** namespace 段尾部任务 id（后端已清洗，此处兜底剥离） */
-const NS_TASK_ID_RE = /:[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/
-
-function agentMeta(path: string): { label: string; color: string } {
-  if (path === 'root' || path === 'user') return { label: '主代理', color: 'var(--color-role-agent-main)' }
-  const seg = (path.split('/').pop() ?? path).replace(NS_TASK_ID_RE, '')
-  if (seg === 'rubric-grader') return { label: '评审', color: 'var(--color-role-agent-sub)' }
-  return { label: `子代理 · ${seg}`, color: 'var(--color-role-agent-sub)' }
-}
+const EMPTY_TIMELINE: TimelineItem[] = []
+const EMPTY_TURNS: TurnGroup[] = []
+const NO_KEYS: ReadonlySet<string> = new Set()
 
 /** 空会话标语池（"Duck go, you xxx" 句式，诙谐动词收尾）：
     按会话 id 稳定取模轮换——同会话刷新不变，不同新会话各有惊喜 */
@@ -67,6 +68,14 @@ function Avatar({ role }: { role: 'user' | 'agent' }): ReactNode {
   )
 }
 
+/** 工具卡分派：kb_search（结构化摘要 + 证据锚定）/ image_understand（原图 + 描述）替代
+    平铺 JSON 观测；通用工具卡透传 onOpenFile（diff 结果的文件总览行可跳工作区） */
+function toolCard(key: string, entry: ToolCallEntry, onOpenFile?: (path: string) => void): ReactNode {
+  if (isKbSearchTool(entry.name)) return <KbSearchToolCard key={key} entry={entry} />
+  if (isImageUnderstandTool(entry.name)) return <ImageUnderstandToolCard key={key} entry={entry} />
+  return <ToolCallCard key={key} entry={entry} onOpenFile={onOpenFile} />
+}
+
 /** 消息流列表（memo：props 全部由 ChatPage 稳定供给，父组件因输入框拖拽等
     重渲染时整棵消息树跳过；store 订阅在组件内部，流式增量不受影响） */
 export const MessageList = memo(function MessageList({
@@ -90,9 +99,8 @@ export const MessageList = memo(function MessageList({
   const status = useChatStore((s) => s.status)
   const parseStatus = useChatStore((s) => s.parseStatus)
   const streaming = status === 'streaming'
-  // 阅读模式：简洁下工具调用卡不进时间线（仅渲染投影，数据仍在 store，
-  // 切回详细即恢复显示；空会话标语等其余逻辑不依赖 toolCalls 条目）
-  const displayMode = useChatDisplayStore((s) => s.mode)
+  // 阅读模式只切换投影：详细 = 平铺时间线；简洁 = 回合分组（数据恒在 store，可回溯）
+  const concise = useChatDisplayStore((s) => s.mode) === 'concise'
   // 空会话标语（按会话稳定）：品牌徽章 + 一句 quip，不提示使用方式
   const slogan = useMemo(() => pickSlogan(sessionId), [sessionId])
 
@@ -104,30 +112,110 @@ export const MessageList = memo(function MessageList({
     return null
   }, [messages])
 
-  // 统一时间线：三源按 createdAt 归并排序（useMemo——每个 token 合并批都会
-  // 触发本组件重渲染，避免重复建数组 + 排序）。简洁模式跳过工具卡源
-  //（kind:'tool'）——唯 image_understand 卡除外：图像是该工具的交付物
-  //（内容载体，近于附件而非观测），两种阅读模式均保留
-  const timeline: TimelineItem[] = useMemo(
+  // 统一时间线（详细模式）：三源按 createdAt 归并排序
+  const timeline = useMemo<TimelineItem[]>(
     () =>
-      [
-        ...messages.map((m) => ({ kind: 'msg' as const, ts: m.createdAt, data: m })),
-        ...(displayMode === 'detailed'
-          ? toolCalls.map((t) => ({ kind: 'tool' as const, ts: t.createdAt, data: t }))
-          : toolCalls
-              .filter((t) => isImageUnderstandTool(t.name))
-              .map((t) => ({ kind: 'tool' as const, ts: t.createdAt, data: t }))),
-        // 单张本回合聚合卡：ts 取末条记录到达时间，随流式新增记录自然贴近时间线底部
-        ...(fileChanges.length
-          ? [{ kind: 'files' as const, ts: fileChanges[fileChanges.length - 1].createdAt, data: fileChanges }]
-          : []),
-      ].sort((a, b) => a.ts - b.ts),
-    [messages, toolCalls, fileChanges, displayMode],
+      concise
+        ? EMPTY_TIMELINE
+        : [
+            ...messages.map((m) => ({ kind: 'msg' as const, ts: m.createdAt, data: m })),
+            ...toolCalls.map((t) => ({ kind: 'tool' as const, ts: t.createdAt, data: t })),
+            // 单张本回合聚合卡：ts 取末条记录到达时间，随流式新增记录自然贴近时间线底部
+            ...(fileChanges.length
+              ? [{ kind: 'files' as const, ts: fileChanges[fileChanges.length - 1].createdAt, data: fileChanges }]
+              : []),
+          ].sort((a, b) => a.ts - b.ts),
+    [messages, toolCalls, fileChanges, concise],
   )
+
+  // 回合分组（简洁模式）：末回合在进行中 / 待审批期间取景当前环节，其余整体折叠
+  const turns = useMemo(
+    () => (concise ? buildTurnGroups(messages, toolCalls) : EMPTY_TURNS),
+    [concise, messages, toolCalls],
+  )
+  // 末回合的活动态：进行中 / 待审批（HITL 悬空 = 同回合未结束）期间取景当前环节
+  const liveStatus = status === 'streaming' || status === 'interrupted' ? status : null
+  const liveIndex = liveStatus ? turns.length - 1 : -1
+  // 文件变更卡归属：末条记录所在回合（无匹配回合时独立挂在列表尾）
+  const filesTurn = useMemo(() => {
+    if (!fileChanges.length || !turns.length) return -1
+    const ts = fileChanges[fileChanges.length - 1].createdAt
+    for (let i = turns.length - 1; i >= 0; i--) {
+      const start = turns[i].user?.createdAt
+      if (start === undefined || start <= ts) return i
+    }
+    return -1
+  }, [fileChanges, turns])
+
+  // 终态过程条的展开态（sessionId 作用域：跨会话派生回空集，无需 effect 复位）
+  const [expandState, setExpandState] = useState<{ sessionId: string; keys: ReadonlySet<string> }>({
+    sessionId,
+    keys: NO_KEYS,
+  })
+  const expandedKeys = expandState.sessionId === sessionId ? expandState.keys : NO_KEYS
+  const toggleTurn = useCallback(
+    (key: string) =>
+      setExpandState((cur) => {
+        const keys = new Set(cur.sessionId === sessionId ? cur.keys : NO_KEYS)
+        if (keys.has(key)) keys.delete(key)
+        else keys.add(key)
+        return { sessionId, keys }
+      }),
+    [sessionId],
+  )
+
+  const bubbleProps = { sessionId, onWithdraw, withdrawingId, readOnly, streaming }
+  /** 过程明细行：工具卡 / 思考块（live = 取景窗内的当前思考，正文直出）/ 中间回复气泡 */
+  const stepRow = (step: ProcessStep, live: boolean): ReactNode =>
+    step.kind === 'tool'
+      ? toolCard(`t-${step.data.id}`, step.data, onOpenFile)
+      : step.data.reasoning
+        ? <ThinkingBlock key={step.data.id} msg={step.data} live={live} />
+        : <MessageBubble key={step.data.id} {...bubbleProps} msg={step.data} isLastUser={false} />
+
+  const turnRows = (turn: TurnGroup, index: number): ReactNode[] => {
+    const live = index === liveIndex
+    const rows: ReactNode[] = []
+    if (turn.user) {
+      rows.push(
+        <MessageBubble key={turn.user.id} {...bubbleProps} msg={turn.user} isLastUser={turn.user.id === lastUserMsgId} />,
+      )
+    }
+    // 过程条：进行中恒显（兼作生成指示）；终态仅在有过程明细时留作折叠摘要。
+    // 例外：无过程的回复流出中（纯问答）退场，与普通聊天无异
+    const activity = live && liveStatus ? resolveActivity(turn, liveStatus, parseStatus) : undefined
+    const plainReply = activity?.state === 'replying' && !turn.steps.length
+    if (!plainReply && (live || turn.steps.length)) {
+      rows.push(
+        <TurnProcess
+          key={`process:${turn.key}`}
+          turnKey={turn.key}
+          activity={activity}
+          summary={turn.summary}
+          expanded={expandedKeys.has(turn.key)}
+          onToggle={toggleTurn}
+        />,
+      )
+    }
+    // 取景窗（进行中：仅当前环节）/ 展开明细（终态：完整过程）
+    const shown = live ? liveRows(turn, liveStatus === 'interrupted') : expandedKeys.has(turn.key) ? turn.steps : []
+    for (const step of shown) rows.push(stepRow(step, live))
+    for (const card of turn.deliverables) rows.push(toolCard(`t-${card.id}`, card, onOpenFile))
+    if (turn.answer) {
+      rows.push(<MessageBubble key={turn.answer.id} {...bubbleProps} msg={turn.answer} isLastUser={false} />)
+    }
+    if (filesTurn === index) {
+      rows.push(<FileChangesCard key="file-changes-card" records={fileChanges} onOpenFile={onOpenFile} />)
+    }
+    if (turn.interrupted) rows.push(<InterruptedNotice key={`interrupted:${turn.key}`} />)
+    return rows
+  }
+
+  const hasContent = concise ? turns.length > 0 : timeline.length > 0
 
   return (
     <Flex vertical gap={14} style={{ padding: '0 0 10px', height: '100%' }}>
-      {!timeline.length ? (
+      {!hasContent ? (
         <div className="chat-welcome">
           <div className="chat-welcome__emblem">
             <img src="/logo-transparent.png" alt="goduck" />
@@ -135,37 +223,32 @@ export const MessageList = memo(function MessageList({
           <p className="chat-welcome__title">{slogan}</p>
         </div>
       ) : null}
-      {timeline.map((item) => {
-        // 专属卡分派：kb_search（结构化摘要 + 证据锚定）/ image_understand
-        // （原图 + 描述）替代平铺 JSON 观测；通用工具卡透传 onOpenFile：
-        // diff 结果的文件总览行可跳工作区
-        if (item.kind === 'tool')
-          return isKbSearchTool(item.data.name) ? (
-            <KbSearchToolCard key={`t-${item.data.id}`} entry={item.data} />
-          ) : isImageUnderstandTool(item.data.name) ? (
-            <ImageUnderstandToolCard key={`t-${item.data.id}`} entry={item.data} />
-          ) : (
-            <ToolCallCard key={`t-${item.data.id}`} entry={item.data} onOpenFile={onOpenFile} />
-          )
-        if (item.kind === 'files')
-          return <FileChangesCard key="file-changes-card" records={item.data} onOpenFile={onOpenFile} />
-        // 手动中断提示条目：渲染为回合末尾的提示行（气泡/工具卡下方），不走 Markdown
-        if (item.data.interrupted) return <InterruptedNotice key={item.data.id} />
-        if (item.data.reasoning) return <ThinkingBlock key={item.data.id} msg={item.data} />
-        return (
-          <MessageBubble
-            key={item.data.id}
-            msg={item.data}
-            sessionId={sessionId}
-            onWithdraw={onWithdraw}
-            withdrawingId={withdrawingId}
-            readOnly={readOnly}
-            streaming={streaming}
-            isLastUser={item.data.id === lastUserMsgId}
-          />
-        )
-      })}
-      {streaming ? <TypingIndicator label={parseStatus ?? undefined} /> : null}
+      {concise
+        ? turns.map((turn, i) => turnRows(turn, i))
+        : timeline.map((item) => {
+            if (item.kind === 'tool') return toolCard(`t-${item.data.id}`, item.data, onOpenFile)
+            if (item.kind === 'files') {
+              return <FileChangesCard key="file-changes-card" records={item.data} onOpenFile={onOpenFile} />
+            }
+            // 手动中断提示条目：渲染为回合末尾的提示行（气泡/工具卡下方），不走 Markdown
+            if (item.data.interrupted) return <InterruptedNotice key={item.data.id} />
+            if (item.data.reasoning) return <ThinkingBlock key={item.data.id} msg={item.data} />
+            return (
+              <MessageBubble
+                key={item.data.id}
+                {...bubbleProps}
+                msg={item.data}
+                isLastUser={item.data.id === lastUserMsgId}
+              />
+            )
+          })}
+      {/* 生成指示：简洁模式由末回合过程条承担（思考中 / 附件解析进度） */}
+      {streaming && (!concise || !turns.length) ? (
+        <TypingIndicator label={parseStatus ?? undefined} />
+      ) : null}
+      {concise && filesTurn < 0 && fileChanges.length ? (
+        <FileChangesCard key="file-changes-card" records={fileChanges} onOpenFile={onOpenFile} />
+      ) : null}
     </Flex>
   )
 })
@@ -270,8 +353,15 @@ function KbBadges({ kbs }: { kbs: KbRef[] }): ReactNode {
     流式中：shimmer 标签，展开态贴底跟随最新思考；结束：固化「思考 N 秒」
     （endedAt 落戳，仅 live 流式有值）并转 Markdown 渲染（思考模型常带列表/
     行内代码/公式）。展开态放宽幅宽（msg-card--thinking-open，长文阅读场景）。
+    live（简洁模式取景窗内的当前思考）：无折叠头，正文直出 + 贴底跟随。
     （memo：仅正在流式增长的那条思考块会随合并批重渲染，历史思考块跳过） */
-const ThinkingBlock = memo(function ThinkingBlock({ msg }: { msg: ChatMessage }): ReactNode {
+const ThinkingBlock = memo(function ThinkingBlock({
+  msg,
+  live = false,
+}: {
+  msg: ChatMessage
+  live?: boolean
+}): ReactNode {
   const { label, color } = agentMeta(msg.agentPath)
   const [open, setOpen] = useState(false)
   const bodyRef = useRef<HTMLDivElement>(null)
@@ -289,6 +379,21 @@ const ThinkingBlock = memo(function ThinkingBlock({ msg }: { msg: ChatMessage })
     !msg.streaming && msg.endedAt
       ? Math.max(1, Math.round((msg.endedAt - msg.createdAt) / 1000))
       : null
+  if (live) {
+    return (
+      <Flex justify="flex-start" align="flex-start" gap={10} className="msg-in">
+        <Avatar role="agent" />
+        <div
+          className="msg-card msg-card--thinking msg-card--thinking-live"
+          style={{ '--card-family': color } as CSSProperties}
+        >
+          <div className="chat-thinking__scroll" ref={bodyRef} onScroll={onScroll}>
+            <div className="chat-thinking__body">{msg.reasoning}</div>
+          </div>
+        </div>
+      </Flex>
+    )
+  }
   return (
     <Flex justify="flex-start" align="flex-start" gap={10} className="msg-in">
       <Avatar role="agent" />
