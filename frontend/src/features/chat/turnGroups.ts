@@ -7,7 +7,8 @@
      继续调用工具（证据不足 / 超时重试），这类 content 属过程叙述，一律折入 steps；
      「最终」只能事后判定，规则对 live 流式与历史回放统一；
    - interrupted：手动中断提示。
-   live 期间过程条只取景当前环节（liveRows），终态整体折叠为摘要（summarizeTurn）。 */
+   live 期间过程条只取景当前环节（liveRows：引文 + 在途工具 + 流式思考），终态整体折叠为
+   摘要（summarizeTurn）。 */
 import type { ChatMessage, ToolCallEntry } from '@/store/chatStore'
 import { isImageUnderstandTool } from './imageUnderstandTool'
 import { agentMeta } from './agentMeta'
@@ -137,31 +138,59 @@ export function summarizeTurn(steps: ProcessStep[]): string {
   return parts.join(' · ')
 }
 
-/** 当前环节：未返回且未中断的工具卡 + 未被后续工具调用超越的流式思考块 */
-export function currentSteps(turn: TurnGroup): { tools: ToolCallEntry[]; thinking: ChatMessage | null } {
+/** live 取景的判定底座：在途工具（未返回且未中断，含交付物）、已返回工具的时间边界、
+ *  当前流式思考块（steps 已按时间序，未被工具超越的流式思考只可能是末位） */
+function liveState(turn: TurnGroup): {
+  inFlight: ToolCallEntry[]
+  /** 在途工具中落在过程明细里的个数（「已完成 N 步」需扣除） */
+  inFlightSteps: number
+  firstInFlightAt: number
+  lastSettledAt: number
+  thinking: ChatMessage | null
+} {
+  const inFlight: ToolCallEntry[] = []
+  let inFlightSteps = 0
+  let firstInFlightAt = Number.POSITIVE_INFINITY
+  let lastSettledAt = Number.NEGATIVE_INFINITY
   let lastToolAt = Number.NEGATIVE_INFINITY
-  for (const t of turn.deliverables) lastToolAt = Math.max(lastToolAt, t.createdAt)
-  const tools: ToolCallEntry[] = []
-  for (const s of turn.steps) {
-    if (s.kind !== 'tool') continue
-    lastToolAt = Math.max(lastToolAt, s.data.createdAt)
-    if (isInFlight(s.data)) tools.push(s.data)
+  const take = (t: ToolCallEntry, inSteps: boolean): void => {
+    lastToolAt = Math.max(lastToolAt, t.createdAt)
+    if (!isInFlight(t)) {
+      lastSettledAt = Math.max(lastSettledAt, t.createdAt)
+      return
+    }
+    inFlight.push(t)
+    if (inSteps) inFlightSteps++
+    firstInFlightAt = Math.min(firstInFlightAt, t.createdAt)
   }
-  // steps 已按时间序：仍是当前的思考块只可能是末位
+  for (const s of turn.steps) if (s.kind === 'tool') take(s.data, true)
+  for (const t of turn.deliverables) take(t, false)
   const last = turn.steps[turn.steps.length - 1]
   const thinking =
     last?.kind === 'msg' && last.data.reasoning && last.data.streaming && last.data.createdAt > lastToolAt
       ? last.data
       : null
-  return { tools, thinking }
+  return { inFlight, inFlightSteps, firstInFlightAt, lastSettledAt, thinking }
 }
 
-/** live 取景窗渲染的明细行（时间序）；待审批期间为空——明细由 HITL 卡承载 */
+/** live 取景窗渲染的行（时间序）：
+ *  - 引文：被在途工具超越、其后尚无已返回工具的思考 / 中间回复——以完成态与在途工具卡并存，
+ *    工具返回才退场。切换与末批 token 同帧落地（非 token 事件先冲刷），不保留则这段文本的
+ *    结尾从未被看到；
+ *  - 在途工具卡（待审批期间不渲染，明细由 HITL 卡承载）；
+ *  - 当前流式思考。 */
 export function liveRows(turn: TurnGroup, awaiting: boolean): ProcessStep[] {
-  if (awaiting) return []
-  const { tools, thinking } = currentSteps(turn)
-  const rows: ProcessStep[] = tools.map((data) => ({ kind: 'tool' as const, data }))
-  if (thinking) rows.push({ kind: 'msg', data: thinking })
+  const st = liveState(turn)
+  if (!st.inFlight.length) return st.thinking && !awaiting ? [{ kind: 'msg', data: st.thinking }] : []
+  const rows: ProcessStep[] = []
+  for (const s of turn.steps) {
+    if (s.kind === 'tool') {
+      if (!awaiting && isInFlight(s.data)) rows.push(s)
+      continue
+    }
+    const at = s.data.createdAt
+    if ((at > st.lastSettledAt && at <= st.firstInFlightAt) || s.data === st.thinking) rows.push(s)
+  }
   return rows
 }
 
@@ -174,10 +203,9 @@ export function resolveActivity(
   parseStatus: string | null,
 ): TurnActivity {
   if (status === 'interrupted') return { state: 'waiting' }
-  const { tools, thinking } = currentSteps(turn)
-  const inFlight = [...turn.deliverables.filter(isInFlight), ...tools].sort((a, b) => a.createdAt - b.createdAt)
-  const done = turn.steps.length - tools.length - (thinking ? 1 : 0)
-  const lastTool = inFlight[inFlight.length - 1]
+  const { inFlight, inFlightSteps, thinking } = liveState(turn)
+  const lastTool = [...inFlight].sort((a, b) => a.createdAt - b.createdAt).pop()
+  const done = turn.steps.length - inFlightSteps - (thinking ? 1 : 0)
   if (lastTool && (!thinking || lastTool.createdAt >= thinking.createdAt)) {
     return { state: 'tool', name: lastTool.name, owner: agentOwner(lastTool.agentPath), parallel: inFlight.length, done }
   }

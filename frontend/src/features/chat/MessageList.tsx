@@ -2,7 +2,8 @@
    - 详细：messages + toolCalls + fileChanges 按 createdAt 归并成统一时间线，user/agent 气泡、
      思考块、工具调用折叠卡平铺。
    - 简洁：按回合投影（turnGroups）——过程条 + 当前环节取景 + 最终回复。回合进行中只取景当前
-     环节（流式思考 / 执行中的工具卡），历史环节不占版面；终态过程条折叠为可展开的摘要行。
+     环节（引出它的末段思考 / 回复 + 流式思考 + 执行中的工具卡），历史环节不占版面；终态过程条
+     折叠为可展开的摘要行。
      image_understand 卡（图像即交付物）与文件变更卡不折叠。
    [Demo] 入场动画 / 头像 / 角色色带 / 流式打字指示 / 工具执行脉动。
 
@@ -197,7 +198,7 @@ export const MessageList = memo(function MessageList({
         />,
       )
     }
-    // 取景窗（进行中：仅当前环节）/ 展开明细（终态：完整过程）
+    // 取景窗（进行中：引文 + 当前环节）/ 展开明细（终态：完整过程）
     const shown = live ? liveRows(turn, liveStatus === 'interrupted') : expandedKeys.has(turn.key) ? turn.steps : []
     for (const step of shown) rows.push(stepRow(step, live))
     for (const card of turn.deliverables) rows.push(toolCard(`t-${card.id}`, card, onOpenFile))
