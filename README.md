@@ -522,15 +522,15 @@ ASSEMBLYAI_API_KEY=<你的 key>     # https://www.assemblyai.com/
 
 ```text
 shell 命令
-  ├─ L1 只读白名单（ls / cat / git status…）           → 静默放行，不调 Jev
-  ├─ L1 允许项扩展（JEV_SHELL_L1_ALLOW，默认开）
-  │    ├─ 在册 MCP 前置依赖补齐（uvx --from / pip install，
-  │    │  包名以 mcp_server 表登记为准 + JEV_SHELL_ALLOW_PKGS） → 静默放行
-  │    └─ 工作区常规操作（mkdir/cp/mv/touch/python 脚本，
-  │       仅相对路径、拒绝 `..` 与绝对路径）               → 静默放行
-  │    （`&&` 复合链逐段判定，任一段不属允许面 → 整链落 L2）
-  ├─ L1 高危黑名单（rm -rf / format / dd…）            → 跳过 Jev，强制人工审批
-  └─ L2 Jev 灰区判决（送判 当前命令 + 近期命令历史）
+  ├─ 1. L1 高危黑名单（rm -rf / format / dd…）          → 跳过 Jev，强制人工审批
+  ├─ 2. L1 统一判定器（shell 感知解析的确定性放行面）
+  │    ├─ 只读命令（ls / cat / git status…，含管道 / 重定向）→ 静默放行，不调 Jev
+  │    ├─ 工作区写与脚本（mkdir / cp / rm / python 脚本.py）→ 静默放行
+  │    ├─ curl GET（公网域名 URL；JEV_SHELL_ALLOW_NET 总开关）→ 静默放行
+  │    └─ 在册 MCP 前置依赖（mcp_server 表登记包 +
+  │       JEV_SHELL_ALLOW_PKGS 并集）                      → 静默放行
+  │    （不认识或不确定的构造一律不放行 → 落 3）
+  └─ 3. L2 Jev 灰区判决（送判 当前命令）
        ├─ shadow：仅概率标注 + 落审计，行为与现状一致（灰度观察期）
        ├─ enforce：高置信"常规命令" → 自动执行；其余 → 人工审批
        └─ 不可用 / 超时 / 解析失败 → 人工审批（fail-closed）
@@ -552,7 +552,9 @@ JEV_MODE=enforce                   # shadow=只判只落审计（校准观察态
 | `JEV_TIMEOUT_SECONDS` | `5.0` | 判决硬超时（秒），超时即回落人工 |
 | `JEV_MODEL` | `multilingual` | laya 侧注册名（与 `LAYA_EXTRA_MODELS` 同名注册） |
 | `JEV_BASE_URL` | `http://laya:8000` | Jev wire 端点根（compose 内置 laya-serve） |
-| `JEV_SHELL_L1_ALLOW` | `true` | L1 允许项扩展总开关；`false` = 一键回退扩展前行为 |
+| `JEV_SHELL_ALLOW_NET` | `true` | curl GET 直通总开关；`false` = curl 回落 L2 人工审批 |
+| `JEV_SHELL_READONLY_ROOTS` | `/data/skills` | L1 只读目录（逗号分隔绝对路径），只读命令可读、不可写 |
+| `JEV_STATE_MAX_CHARS` | `1500` | L2 送判文本上限（字符，仅当前命令，超长保留头尾） |
 | `JEV_SHELL_ALLOW_PKGS` | 空 | 额外放行包名（逗号分隔；与 `mcp_server` 表登记包并集） |
 
 **子门控**（均前置 `JEV_ENABLED=true` + key 就绪）：

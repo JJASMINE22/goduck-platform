@@ -66,7 +66,7 @@ class AgentRegistry:
         读取失败回落空集（L1 扩展面中在册包直通退化为不匹配，其余面不受
         影响）——构建绝不因数据源故障而失败。
         """
-        if not (self._jev_capable() and self.settings.jev_shell_l1_allow):
+        if not self._jev_capable():
             return frozenset()
         from app.core.jev_gate import parse_prereq_packages
 

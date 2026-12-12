@@ -310,11 +310,15 @@ services:
       JEV_SAFE_THRESHOLD: ${JEV_SAFE_THRESHOLD:-0.45}
       JEV_RUBRIC_ENABLED: ${JEV_RUBRIC_ENABLED:-false}
       JEV_KB_RERANK_ENABLED: ${JEV_KB_RERANK_ENABLED:-false}
-      # L1 允许项扩展：在册 MCP 前置依赖补齐 + 工作区常规操作零审批直通
-      # （mcp_server 表登记包 + JEV_SHELL_ALLOW_PKGS 并集）；false=一键回退。
-      # 变更随图构建烘焙（重启后端或等 registry TTL 过期再生效）。
-      JEV_SHELL_L1_ALLOW: ${JEV_SHELL_L1_ALLOW:-true}
+      # L1 确定性放行面（shell 感知解析）：只读 / 工作区写 / curl GET / 在册 MCP
+      # 前置依赖（mcp_server 表登记包 + JEV_SHELL_ALLOW_PKGS 并集）。变更随图构建烘焙。
+      # JEV_SHELL_ALLOW_NET=false 仅关闭 curl GET 直通，其余 L1 面不受影响。
+      JEV_SHELL_ALLOW_NET: ${JEV_SHELL_ALLOW_NET:-true}
+      # 额外只读目录（逗号分隔绝对路径）：L1 只读命令可读、不可写。
+      JEV_SHELL_READONLY_ROOTS: ${JEV_SHELL_READONLY_ROOTS:-/data/skills}
       JEV_SHELL_ALLOW_PKGS: ${JEV_SHELL_ALLOW_PKGS:-}
+      # L2 送判文本 = 当前命令（不含历史），超长保留头尾；laya 原生上下文约 1024 token。
+      JEV_STATE_MAX_CHARS: ${JEV_STATE_MAX_CHARS:-1500}
       # JEV_PROXY_URL 已退役（laya 自托管无 451 地域封锁），保留 passthrough 兼容旧 .env。
       JEV_PROXY_URL: ${JEV_PROXY_URL:-}
       # 超时预算：缺省与 app/config.py 默认值对齐（float 字段不接受空串，必须带值缺省）。

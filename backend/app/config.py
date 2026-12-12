@@ -242,9 +242,9 @@ class Settings(BaseSettings):
         "占位值，切 enforce 前须重标定。",
     )
     jev_state_max_chars: int = Field(
-        default=4000,
+        default=1500,
         ge=200,
-        description="state 渲染截断上限（字符，含近期命令历史；API 上限 64k）。",
+        description="L2 送判文本上限（字符，仅含当前命令，超长保留头尾）。",
     )
     jev_proxy_url: str = Field(
         default="",
@@ -253,10 +253,13 @@ class Settings(BaseSettings):
             " Jev 调用的 httpx2 client，不影响其余出网流量。"
         ),
     )
-    jev_shell_l1_allow: bool = Field(
+    jev_shell_allow_net: bool = Field(
         default=True,
-        description="L1 允许项扩展总开关（在册 MCP 前置依赖补齐 + 工作区常规操作直通，"
-        "含只读白名单路径收紧与 && 复合链拆段）；False = 行为回到扩展前。",
+        description="curl GET 直通总开关；false 时 curl 回落 L2 问人。",
+    )
+    jev_shell_readonly_roots: str = Field(
+        default="/data/skills",
+        description="L1 只读目录（逗号分隔绝对路径），只读命令可读、不可写。",
     )
     jev_shell_allow_pkgs: str = Field(
         default="",
