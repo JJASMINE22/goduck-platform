@@ -18,7 +18,7 @@ import { useWorkspaceCapability } from '@/hooks/useWorkspace'
 import { queryKeys } from '@/hooks/queryKeys'
 import { useShellCapability } from '@/hooks/useShell'
 import { BREAKPOINTS, useMediaQuery } from '@/hooks/useMediaQuery'
-import { useChatStore } from '@/store/chatStore'
+import { restoreStashedDraft, useChatStore } from '@/store/chatStore'
 import { usePageHeaderStore } from '@/store/pageHeaderStore'
 import { MessageList } from '@/features/chat/MessageList'
 import { buildHistoryReplay } from '@/features/chat/historyReplay'
@@ -409,6 +409,8 @@ export function ChatPage(): ReactNode {
       detachLiveConsumers()
       reset()
     }
+    // 会话失效（401 整页跳登录）前暂存的草稿：回到同一会话即回填
+    restoreStashedDraft(sessionId)
   }, [sessionId, reset])
 
   // —— 选中智能体初始化（§4.4）——

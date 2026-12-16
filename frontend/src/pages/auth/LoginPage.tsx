@@ -69,7 +69,11 @@ export function LoginPage(): ReactNode {
   const [loginForm] = Form.useForm<LoginForm>()
   const [registerForm] = Form.useForm<RegisterForm>()
 
-  const from = (location.state as { from?: string } | null)?.from ?? '/agents'
+  // 回跳来源：路由 state（守卫跳转，内存态）优先；其次 query ?from=（401 整页
+  // 跳转后 state 丢失，client.ts 把来源写进地址）。仅接受站内路径，防开放重定向
+  const rawFrom =
+    (location.state as { from?: string } | null)?.from ?? new URLSearchParams(location.search).get('from')
+  const from = rawFrom && rawFrom.startsWith('/') && !rawFrom.startsWith('//') ? rawFrom : '/agents'
 
   const switchLoginMode = (mode: LoginMode) => {
     setLoginMode(mode)

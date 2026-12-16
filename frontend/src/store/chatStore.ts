@@ -2,6 +2,7 @@
    状态机以 SSE 终止事件为唯一终态来源（DESIGN 准则 F3）。
    消息模型比后端 MessageOut 更丰富：支持流式 agent 消息、工具卡配对、HITL 待决。 */
 import { create } from 'zustand'
+import { SESSION_EXPIRED_EVENT } from '@/api/client'
 import type {
   ChatStreamStatus,
   FileChangeRecord,
@@ -691,3 +692,49 @@ export const useChatStore = create<ChatState>((set) => ({
       return { ...initialState }
     }),
 }))
+
+// —— 会话失效草稿暂存 ——
+/* 401 整页跳登录会清空内存态：跳转前把未发草稿连同会话 id 暂存 sessionStorage，
+   重新登录回到同一会话时回填。仅同一会话消费（读取即清除）；进入其他会话
+   不动用，草稿留待回到原会话时恢复。 */
+const DRAFT_STASH_KEY = 'goduck.draft-stash'
+
+interface DraftStash {
+  sessionId: string
+  draft: string
+}
+
+function readDraftStash(): DraftStash | null {
+  try {
+    const raw = sessionStorage.getItem(DRAFT_STASH_KEY)
+    if (raw === null) return null
+    const parsed: unknown = JSON.parse(raw)
+    if (typeof parsed !== 'object' || parsed === null) return null
+    const { sessionId, draft } = parsed as Partial<DraftStash>
+    return typeof sessionId === 'string' && typeof draft === 'string' ? { sessionId, draft } : null
+  } catch {
+    return null
+  }
+}
+
+window.addEventListener(SESSION_EXPIRED_EVENT, () => {
+  const { sessionId, draft } = useChatStore.getState()
+  if (!sessionId || !draft.trim()) return
+  try {
+    sessionStorage.setItem(DRAFT_STASH_KEY, JSON.stringify({ sessionId, draft }))
+  } catch {
+    /* 存储不可用或超限：仅不恢复 */
+  }
+})
+
+/** 回填会话失效前暂存的草稿（ChatPage 进入会话时调用）：仅同一会话生效 */
+export function restoreStashedDraft(sessionId: string): void {
+  const stashed = readDraftStash()
+  if (!stashed || stashed.sessionId !== sessionId) return
+  try {
+    sessionStorage.removeItem(DRAFT_STASH_KEY)
+  } catch {
+    /* 清除失败：下次进入同会话重复回填同一草稿，无害 */
+  }
+  useChatStore.setState({ draft: stashed.draft })
+}

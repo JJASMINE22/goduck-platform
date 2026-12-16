@@ -96,10 +96,9 @@ pre,
   animation: msg-in 0.34s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-/* 气泡（参考智能体节点 .agent-node 的发光边框：分层辉光 + 左侧 3px 强调条 + 可变发光）
-   --bubble-color 由内联 style 注入（用户=primary，代理=角色色），四边完整、左侧强调条始终可见。
-   基线为静态辉光（= bubble-glow 0% 帧）；呼吸动画仅时间线尾部若干条保留（性能收敛，
-   见 keyframes 后的收敛规则），悬停时暂停动画并增强。 */
+/* 气泡（参考智能体节点 .agent-node 的发光边框：分层辉光 + 左侧 3px 强调条）
+    --bubble-color 由内联 style 注入（用户=primary，代理=角色色），四边完整、左侧强调条始终可见。
+    静态辉光常驻（进行中语言由打字指示 / 工具卡脉动 / 过程条流光承担，气泡不自行动画）。 */
 .chat-bubble {
   --bubble-color: var(--color-primary);
   max-width: 100%;
@@ -143,28 +142,6 @@ pre,
     0 0 0 1px var(--bubble-color),
     0 0 18px 3px color-mix(in srgb, var(--bubble-color) 42%, transparent),
     var(--shadow-md);
-  animation-play-state: paused;
-}
-@keyframes bubble-glow {
-  0%, 100% {
-    box-shadow:
-      0 0 0 1px color-mix(in srgb, var(--bubble-color) 12%, transparent),
-      0 0 10px 1px color-mix(in srgb, var(--bubble-color) 16%, transparent),
-      var(--shadow-sm);
-  }
-  50% {
-    box-shadow:
-      0 0 0 1px color-mix(in srgb, var(--bubble-color) 22%, transparent),
-      0 0 18px 3px color-mix(in srgb, var(--bubble-color) 34%, transparent),
-      var(--shadow-sm);
-  }
-}
-/* 呼吸辉光仅保留时间线尾部若干条（用户视焦所在）：历史气泡用上方静态基线。
-   永动 box-shadow 动画随回合数线性堆积常驻重绘，是长会话输入/点击卡顿的
-   主因之一；nth-last-child 计所有时间线条目（气泡/工具卡/提示行同层），
-   尾部窗口内"有气泡的条目"才实际获得动画。悬停增强对所有气泡照常生效。 */
-.msg-in:nth-last-child(-n + 8) .chat-bubble {
-  animation: bubble-glow 3.6s ease-in-out infinite;
 }
 
 /* 消息回合容器：气泡 + 悬浮才出现的下方操作条（回撤等），不污染气泡内部。
@@ -1854,7 +1831,6 @@ pre,
 
 @media (prefers-reduced-motion: reduce) {
   .msg-in,
-  .chat-bubble,
   .typing-dot,
   .executing {
     animation: none !important;
@@ -5823,9 +5799,6 @@ body .ant-select-dropdown .ant-select-item-option-active:not(.ant-select-item-op
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  .topbar-status__health-text {
-    display: none;
-  }
   /* 内容卡边距收紧 */
   .page-body {
     padding: 12px 12px;
@@ -5965,9 +5938,6 @@ html[data-app] .chat-bubble--user {
 }
 html[data-app] .chat-bubble--agent {
   background: var(--color-bg-elevated);
-}
-html[data-app] .msg-in:nth-last-child(-n + 8) .chat-bubble {
-  animation: none;
 }
 html[data-app] .chat-bubble .ant-tag {
   display: none;
@@ -6177,7 +6147,7 @@ body .app-drawer-sider .ant-drawer-mask {
   .msg-turn {
     max-width: 100%;
   }
-  /* 气泡扁平化：去辉光描边/投影/入场辉光动画/玻璃折射，圆角 14px，
+  /* 气泡扁平化：去辉光描边/投影/玻璃折射，圆角 14px，
       仅以背景色区分用户（primary-bg）/智能体（elevated） */
   .chat-bubble {
     border: none;
@@ -6198,11 +6168,6 @@ body .app-drawer-sider .ant-drawer-mask {
   }
   .chat-bubble--agent {
     background: var(--color-bg-elevated);
-  }
-  /* 尾部呼吸辉光动画关闭（须与 (0,2,0) 的 nth-last-child 授权规则同形对抗，
-      单靠 .chat-bubble { animation: none } 压不过授权选择器） */
-  .msg-in:nth-last-child(-n + 8) .chat-bubble {
-    animation: none;
   }
   /* 角色 Tag（主代理/子代理）退场：无头像排版下 App 不渲染，归属信息
       交给会话页头与思考块 label */

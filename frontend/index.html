@@ -1,10 +1,29 @@
 <!doctype html>
-<html lang="en">
+<html lang="zh-CN">
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/png" href="/favicon.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <title>frontend</title>
+    <title>goduck</title>
+    <script>
+      /* 主题预置：与 themeStore 同源（存储值 > 系统 scheme；App 壳锁定跟随系统）。
+         先于首帧绘制挂 data-theme，避免暗色用户在 bundle 执行前闪过亮色画布 */
+      (function () {
+        var theme = null;
+        if (window.__GODUCK_APP__ !== true) {
+          try {
+            theme = localStorage.getItem('goduck.theme');
+          } catch (e) {
+            /* 存储不可用：跟随系统 */
+          }
+        }
+        if (theme !== 'light' && theme !== 'dark') {
+          theme = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+        }
+        document.documentElement.dataset.theme = theme;
+        document.documentElement.style.colorScheme = theme;
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

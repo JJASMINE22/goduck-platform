@@ -5,6 +5,9 @@
 
 const BASE_URL = import.meta.env.VITE_API_BASE ?? '/api'
 
+/** 会话失效信号：401 整页跳登录前广播（api 层不依赖 store，草稿暂存由 chatStore 监听） */
+export const SESSION_EXPIRED_EVENT = 'goduck:session-expired'
+
 /** 归一化错误 —— 后端 HTTPException.detail 可能是 string 或 object（如删除被引用模型的 409） */
 export class ApiError extends Error {
   readonly status: number
@@ -110,6 +113,7 @@ async function request<T>(
       !path.startsWith('/auth/') &&
       !window.location.pathname.startsWith('/login')
     ) {
+      window.dispatchEvent(new Event(SESSION_EXPIRED_EVENT))
       const from = encodeURIComponent(window.location.pathname + window.location.search)
       window.location.assign(`/login?from=${from}`)
     }
