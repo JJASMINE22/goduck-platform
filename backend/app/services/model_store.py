@@ -14,6 +14,7 @@ Design:
 from __future__ import annotations
 
 import logging
+import re
 import uuid
 from typing import Optional
 
@@ -23,6 +24,22 @@ from psycopg_pool import AsyncConnectionPool
 from app.models import db as dbmod
 
 logger = logging.getLogger(__name__)
+
+# reasoning_effort（思考强度 low/high/max，GLM-5.4/5.3 系仅此三档、无 medium）
+# 按官方文档仅 GLM-5.2+ 支持；老模型与非 GLM 端点不认该参数，盲发可能 400，
+# 故按 model_type 版本门控。
+_GLM_VERSION_RE = re.compile(r"glm[\s_-]*(\d+)(?:[.\-](\d+))?", re.IGNORECASE)
+# 交互式会话平衡档：max=深度思考（GLM-5.4 Loop 架构极易"雷霆大思考"，耗时
+# 失控）；low=轻量。编码在常量便于后续调档或升级为模型行配置。
+_REASONING_EFFORT_LEVEL = "high"
+
+
+def _glm_supports_reasoning_effort(model_type: str) -> bool:
+    """model_type 含 glm 版本号且 ≥ 5.2（如 GLM-5.4 / glm-5.3-flash / glm-5.2）。"""
+    m = _GLM_VERSION_RE.search(model_type or "")
+    if not m:
+        return False
+    return (int(m.group(1)), int(m.group(2) or 0)) >= (5, 2)
 
 
 def build_chat_model(
@@ -41,11 +58,13 @@ def build_chat_model(
     matching langchain-<vendor> package. Schema stays unchanged.
 
     temperature/top_p 可空（None=用 provider 默认）；
-    enable_thinking 三态注入 thinking 请求体（GLM/openai_compatible 约定：
-    {"thinking":{"type":"enabled"|"disabled"}}）：
+    enable_thinking 三态注入思考请求体（GLM/openai_compatible 双代契约并存）：
     - None  = 不注入（用 provider 服务端默认）
-    - True  = 显式开启（思考模型）
-    - False = 显式关闭（GLM V 系列/部分思考模型服务端默认开启，关闭须显式 disabled）
+    - True  = thinking.type=enabled；GLM-5.2+ 追加 reasoning_effort=high——新契约
+              下 5.4/5.3 系 coding 端点对 thinking 字段静默忽略、缺省不思考，仅
+              显式 effort 能唤起思考；老模型（4.x/5.0/5.1）不认 effort，不注入
+    - False = 显式关闭 thinking.type=disabled（GLM V 系列/部分思考模型服务端
+              默认开启，关闭须显式 disabled；5.3/5.4 标准端点已不支持关闭）
     """
     if provider_kind == "openai_compatible":
         from langchain_openai import ChatOpenAI
@@ -59,9 +78,15 @@ def build_chat_model(
             # thinking 必须走 extra_body（OpenAI SDK 的"未校验请求体"通道），
             # 不能放进 model_kwargs——后者会被当作 create() 的顶层关键字参数，
             # SDK 校验签名不认 'thinking' → "unexpected keyword argument 'thinking'"。
-            kwargs["extra_body"] = {
+            extra: dict = {
                 "thinking": {"type": "enabled" if enable_thinking else "disabled"}
             }
+            # GLM-5.2+：思考开关实际由 reasoning_effort 生效（thinking 被忽略）。
+            # 仅开启侧注入 effort；关闭侧保持旧契约 thinking.disabled——对老模型
+            # 仍有效，5.3/5.4 不支持关闭属 provider 契约，交由端点显式报错。
+            if enable_thinking and _glm_supports_reasoning_effort(model_type):
+                extra["reasoning_effort"] = _REASONING_EFFORT_LEVEL
+            kwargs["extra_body"] = extra
         # stream_usage：流式请求带 stream_options={"include_usage": true}，使
         # 最后一个 chunk 携带 usage → 聚合后的 AIMessage.usage_metadata 非空
         # （StreamAdapter 据此发 usage 事件、session 表累计 token 消耗）。
