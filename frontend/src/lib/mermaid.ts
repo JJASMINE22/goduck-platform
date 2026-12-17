@@ -54,9 +54,25 @@ function healReservedClassNames(source: string): string {
     .replace(RESERVED_CLASS_APPLY_RE, '$1$2_cls')
 }
 
+/** 无引号方括号标签内含括号 → 补引号自愈。
+ *  背景（生产实证，会话 f4cbd0e0 新回合）：模型把 `interrupt()` 直接写进未加引号
+ *  的方括号标签 `RV[review<br/>interrupt() 暂停]`——括号是 mermaid 形状定界符，
+ *  tokenizer 在标签内遇 `(` 即 Parse error（正确写法 `RV["..."]`）。
+ *  保守边界：仅 `id[label]` 形态（id 可出现在边目标、subgraph 等任意位置，
+ *  前置字符须为行首/非词字符），label 不含引号（已加引号的不重复包）与换行；
+ *  stadium `([...])` 内层 `[START]` 无 id 前缀、不匹配。已加引号的合法标签在
+ *  parse 阶段就通过，永不到达此处（自愈仅在解析失败后介入）。 */
+const PAREN_IN_LABEL_RE = /(^|[^\w\u00c0-\uffff])([ \t]*[\w\u00c0-\uffff.-]*\[)([^\]"'\n]*[()][^\]\n]*)(\])/g
+
+function healParenLabels(source: string): string {
+  return source.replace(PAREN_IN_LABEL_RE, (_m, pre: string, prefix: string, label: string, close: string) => {
+    return `${pre}${prefix}"${label}"${close}`
+  })
+}
+
 /** 组装最终渲染 source（frontmatter 注入）+ 语法自愈。
  *  返回 null = 不可解析（原文与自愈版都不通过，维持既有失败语义）；
- *  合法原文零改动穿过，自愈仅在解析失败时介入。 */
+ *  合法原文零改动穿过，自愈仅在解析失败时介入（两类修复叠加后一次重试）。 */
 async function resolveSource(code: string, mode: MermaidMode): Promise<string | null> {
   const trimmed = code?.trim()
   if (!trimmed) return null
@@ -66,7 +82,7 @@ async function resolveSource(code: string, mode: MermaidMode): Promise<string | 
     await mermaid.parse(source)
     return source
   } catch {
-    const healed = healReservedClassNames(source)
+    const healed = healParenLabels(healReservedClassNames(source))
     if (healed === source) return null
     try {
       await mermaid.parse(healed)
