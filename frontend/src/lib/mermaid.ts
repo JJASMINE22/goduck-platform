@@ -27,23 +27,66 @@ function ensureInit(mode: MermaidMode) {
   initializedFor = mode
 }
 
-/** neo（亮）/ dark（暗）主题 + elk 布局抬头。仅当代码本身未带 frontmatter 时注入，避免冲突。 */
+/** neo（亮）/ dark（暗）主题抬头。仅当代码本身未带 frontmatter 时注入，避免冲突。
+ *  注：layout:elk 在未注册 ELK 扩展包时 mermaid v11 会告警并回落 dagre（无害
+ *  no-op）；要真正启用 elk 需引入 @mermaid-js/layout-elk 并注册 loader。 */
 function styleFrontmatter(mode: MermaidMode): string {
   return `---\nconfig:\n  theme: ${mode === 'dark' ? 'dark' : 'neo'}\n  layout: elk\n---\n`
+}
+
+/** classDef / class 语句的类名撞流程图关键字时的改名自愈。
+ *  背景（生产实证，会话 54194c62）：模型把电话沟通节点的样式类命名为 `call`，
+ *  mermaid v11 将 call/style/click/class/end/subgraph/graph/flowchart/
+ *  linkStyle/classDef 解析为语句关键字——作类名即 Parse error，整图渲染失败
+ *  （前端终态显示「图表解析失败」）。类名只在 classDef 定义与 class 应用两处
+ *  出现、无跨语句引用语义，统一加 _cls 后缀即可恢复可解析；节点 id 有引用
+ *  语义（边、linkStyle 等都引用它），不在自愈范围内。 */
+const RESERVED_CLASS_NAME = '(?:call|style|click|class|end|subgraph|graph|flowchart|linkStyle|classDef)'
+const RESERVED_CLASSDEF_RE = new RegExp(`(\\bclassDef\\s+)(${RESERVED_CLASS_NAME})\\b`, 'gi')
+const RESERVED_CLASS_APPLY_RE = new RegExp(
+  `(\\bclass\\s+[\\w\\u00c0-\\uffff.-]+(?:\\s*,\\s*[\\w\\u00c0-\\uffff.-]+)*\\s+)(${RESERVED_CLASS_NAME})\\b`,
+  'gi',
+)
+
+function healReservedClassNames(source: string): string {
+  return source
+    .replace(RESERVED_CLASSDEF_RE, '$1$2_cls')
+    .replace(RESERVED_CLASS_APPLY_RE, '$1$2_cls')
+}
+
+/** 组装最终渲染 source（frontmatter 注入）+ 语法自愈。
+ *  返回 null = 不可解析（原文与自愈版都不通过，维持既有失败语义）；
+ *  合法原文零改动穿过，自愈仅在解析失败时介入。 */
+async function resolveSource(code: string, mode: MermaidMode): Promise<string | null> {
+  const trimmed = code?.trim()
+  if (!trimmed) return null
+  ensureInit(mode)
+  const source = /^---\s*\n/.test(trimmed) ? trimmed : styleFrontmatter(mode) + trimmed
+  try {
+    await mermaid.parse(source)
+    return source
+  } catch {
+    const healed = healReservedClassNames(source)
+    if (healed === source) return null
+    try {
+      await mermaid.parse(healed)
+      return healed
+    } catch {
+      return null
+    }
+  }
 }
 
 let seq = 0
 
 /** 把 mermaid 文本渲染成 svg 字符串。空/非法文本返回空串。 */
 export async function renderMermaid(code: string): Promise<string> {
-  const trimmed = code?.trim()
-  if (!trimmed) return ''
   const mode = currentMode()
   ensureInit(mode)
-  // 已带 frontmatter（以 --- 开头）则原样使用，避免重复抬头导致解析失败
-  const source = /^---\s*\n/.test(trimmed) ? trimmed : styleFrontmatter(mode) + trimmed
+  const source = await resolveSource(code, mode)
   // 唯一 id 避免多次渲染冲突
   const id = `gd-mermaid-${Date.now()}-${seq++}`
+  if (!source) return ''
   try {
     const { svg } = await mermaid.render(id, source)
     return svg
@@ -56,17 +99,7 @@ export async function renderMermaid(code: string): Promise<string> {
 /** 语法预检（流式渐进渲染的门禁，与 renderMermaid 同源构造 source）。
     parse 失败 = 半截/非法语法，调用方静默等待后续 token，不渲染报错。 */
 export async function validateMermaid(code: string): Promise<boolean> {
-  const trimmed = code?.trim()
-  if (!trimmed) return false
-  const mode = currentMode()
-  ensureInit(mode)
-  const source = /^---\s*\n/.test(trimmed) ? trimmed : styleFrontmatter(mode) + trimmed
-  try {
-    await mermaid.parse(source)
-    return true
-  } catch {
-    return false
-  }
+  return (await resolveSource(code, currentMode())) !== null
 }
 
 /** 直接渲染到容器元素的 innerHTML */

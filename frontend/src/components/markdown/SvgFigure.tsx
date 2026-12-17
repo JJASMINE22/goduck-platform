@@ -15,8 +15,34 @@ import { ZoomStage } from './ZoomStage'
 import './svgScope.css'
 import scopeCssRaw from './svgScope.css?raw'
 
-/** 净化 + 自适应处理。返回可直接注入的 SVG 源码；无法解析返回 null（组件降级为源码展示）。 */
-function prepareSvg(code: string): string | null {
+/** 净化 + 自适应处理结果：html=可直接注入的 SVG 源码；rawValid=围栏原文是否为
+ *  严格合法 XML（先于净化单独判定）。无法解析返回 null（组件降级为源码展示）。 */
+interface PreparedSvg {
+  html: string
+  rawValid: boolean
+}
+
+/** 原文严格 XML 解析（净化前单独判定）：根为 svg 且无 parsererror 才算合法。 */
+function isStrictValidSvg(code: string): boolean {
+  try {
+    const rawDoc = new DOMParser().parseFromString(code, 'image/svg+xml')
+    const rawRoot = rawDoc.documentElement
+    return (
+      !!rawRoot &&
+      rawRoot.nodeName.toLowerCase() === 'svg' &&
+      rawDoc.getElementsByTagName('parsererror').length === 0
+    )
+  } catch {
+    return false
+  }
+}
+
+function prepareSvg(code: string): PreparedSvg | null {
+  // 先严格解析原文：模型手写 SVG 出语法错（重复属性 / 残缺标签 / 根后游离文本）时，
+  // DOMPurify 的 HTML 解析会「宽容洗白」出可解析但内容残缺的文档——静默渲染半张图
+  // 比显式标注更误导（生产会话实证：残缺源码被洗白为近空图）。rawValid=false 仍尽力
+  // 渲染，但顶栏标注容错态，把「图不完整」的信号交还给用户。
+  const rawValid = isStrictValidSvg(code)
   let clean: string
   try {
     clean = DOMPurify.sanitize(code, {
@@ -42,7 +68,7 @@ function prepareSvg(code: string): string | null {
   svg.classList.add('svg-scope')
   // 硬编码色归一化（色相保留、明度交主题令牌）；合规 SVG 零改动穿过
   normalizeSvgColors(svg)
-  return new XMLSerializer().serializeToString(svg)
+  return { html: new XMLSerializer().serializeToString(svg), rawValid }
 }
 
 /** 把 CSS 中的 var(--token) 解析为当前主题下的具体色值（两轮替换覆盖一层嵌套）。
@@ -113,12 +139,13 @@ export const SvgFigure = memo(function SvgFigure({ code }: { code: string }): Re
   }
 
   // 无法净化/解析：降级为源码展示（不吞内容，用户仍可复制排查）。
-  // 流式半截 SVG（XML 严格解析对未闭合标签必失败）同走此降级，闭合后自动转图
+  // 流式半截 SVG（XML 严格解析对未闭合标签必失败）同走此降级，闭合后自动转图；
+  // 终态仍失败 = 源码语法错，标签显式点名（与 mermaid 块的「解析失败」占位同语义）
   if (prepared === null) {
     return (
       <div className="md-svg">
         <div className="md-svg__bar">
-          <span>{streaming ? 'svg · 生成中…' : 'svg'}</span>
+          <span>{streaming ? 'svg · 生成中…' : 'svg · 解析失败'}</span>
           <button type="button" className="md-codeblock__btn" onClick={onCopySource}>
             {copied ? '源码已复制' : '复制源码'}
           </button>
@@ -131,7 +158,21 @@ export const SvgFigure = memo(function SvgFigure({ code }: { code: string }): Re
   return (
     <div className="md-svg">
       <div className="md-svg__bar">
-        <span>svg</span>
+        {/* rawValid=false：原文语法有问题但被容错洗白渲染——标注出来，
+            半张图不再是「无解释的渲染异常」 */}
+        <span
+          title={
+            prepared.rawValid
+              ? undefined
+              : 'SVG 源码存在语法问题，已容错渲染，图表可能不完整（可复制源码排查）'
+          }
+        >
+          {streaming
+            ? 'svg · 生成中…'
+            : prepared.rawValid
+              ? 'svg'
+              : 'svg · 容错渲染（源码有误）'}
+        </span>
         <button type="button" className="md-codeblock__btn" onClick={onCopySource}>
           {copied ? '源码已复制' : '复制源码'}
         </button>
@@ -158,11 +199,11 @@ export const SvgFigure = memo(function SvgFigure({ code }: { code: string }): Re
         onKeyDown={(e) => {
           if (e.key === 'Enter' || e.key === ' ') setZoom(true)
         }}
-        dangerouslySetInnerHTML={{ __html: prepared }}
+        dangerouslySetInnerHTML={{ __html: prepared.html }}
       />
       {/* 中央放大查看层：滚轮缩放/拖拽平移，打开即适配窗口（比气泡更大，而非更小） */}
       <ZoomStage open={zoom} onClose={() => setZoom(false)} block>
-        <div dangerouslySetInnerHTML={{ __html: prepared }} />
+        <div dangerouslySetInnerHTML={{ __html: prepared.html }} />
       </ZoomStage>
     </div>
   )
