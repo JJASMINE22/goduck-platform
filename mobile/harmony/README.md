@@ -42,23 +42,31 @@ cd mobile/harmony
 
 ## 发布打包与分发安装（免 USB 调试）
 
-当前 IDE 的 *Automatically generate signature* 生成的是**调试签名**：调试 Profile 只登记了 USB 连过的设备 UDID，hap 离开这台开发机/这批设备装不了。要让任意设备可装（发 hap 文件即装），需换**发布（release）签名**：
+当前 IDE 的 *Automatically generate signature* 生成的是**调试签名**：调试 Profile 只登记了 USB 连过的设备 UDID，hap 只能装到这些设备。要走出调试设备圈，需换**发布（release）签名**——但注意 NEXT 的关键规则（下表）：**发布签名包不能侧装，只能经应用市场渠道分发**。
 
 1. **AGC 建应用**：[AppGallery Connect](https://developer.huawei.com/consumer/cn/service/josp/agc/index.html) → 我的项目 → 创建项目 → 添加应用 → 平台选 HarmonyOS（API 12+），应用名「冲鸭」，包名填 `com.goduck.app`（须与 AppScope/app.json5 的 bundleName 一致）。个人实名账号即可申请发布证书，无需上架。
 2. **生成密钥与 CSR**：DevEco → Build → Generate Key and CSR → 新建 `.p12`（设密码/别名）→ 产出 `.csr`。`.p12` 与密码只留本机，不入库（凭据纪律）。
 3. **AGC 签发发布证书与 Profile**：AGC → 用户与访问 → 证书 → 新建「**分发证书**」→ 上传 CSR → 下载 `.cer`；回到项目 → 证书、APP ID 与 Profile → 新增 Profile，类型选「**发布**」→ 关联该证书 → 下载 `.p7b`。
 4. **DevEco 配置签名**：File → Project Structure → Signing Configs → 取消自动签名 → 手动填 Keystore(.p12)+密码、Certificate(.cer)、Profile(.p7b) → Apply。签名信息会写进 `build-profile.json5`（本机路径与密码明文）——不入库。
-5. **构建 release hap**：Build Mode 选 release 后 Build → Build Hap(s)/APP；产物 `entry/build/<mode>/outputs/default/entry-default-release-signed.hap`（已签名，可直接装）。CLI 等价：`hvigorw assembleHap --mode module -p product=default -p buildMode=release`。
+5. **构建 release hap**：Build Mode 选 release 后 Build → Build Hap(s)/APP；产物 `entry/build/<mode>/outputs/default/`（认准带 `signed` 的文件）。CLI 等价：`hvigorw assembleHap --mode module -p product=default -p buildMode=release`。新 DevEco 签名材料落本地 `.sign/sign-config.json5`（已被 .gitignore 覆盖，密码为 IDE 加密串，无入库风险）。
 
-安装方式（发布签名包，任意设备）：
+**安装矩阵（HarmonyOS NEXT 实测规则）**：
 
-| 方式 | 操作 | 备注 |
+| 包类型 | 可装途径 |
+|---|---|
+| 调试签名（UDID 已登记） | `hdc app install`（USB 或无线 `hdc tconn`）；仅限调试 Profile 登记的设备 |
+| 发布签名（Profile 内 `app-distribution-type: app_gallery`） | **仅应用市场渠道**：AGC 内部测试或上架。hdc / 文件管理器侧装一律 `9568322 not trusted app source`（系统设计行为，签名材料正确也会被拒） |
+| 无签名 / 文件管理器直点 | NEXT 无任何安装入口（点开无反应属预期） |
+
+免 USB 线装机：
+
+| 路径 | 操作 | 适用 |
 |---|---|---|
-| 侧载 | hap 经聊天工具/网盘发到手机 → 文件管理器点开安装 | HarmonyOS「纯净模式」默认弹非商店来源确认，继续即装 |
-| hdc | `hdc app install <path>.hap`（含 `hdc tconn` 无线连接的设备） | 批量装机最快 |
-| 应用市场 | Build APP 产 `.app` 上传 AGC 提审上架 | 壳类应用需隐私政策等合规材料，个人自用不必走 |
+| 调试签名 + 无线 hdc | 手机：设置 → 系统和更新 → 开发者选项 → 无线调试（记 IP:端口，随会话变）；PC 同 WiFi `hdc tconn <IP>:<端口>` → `hdc app install <调试签名hap>` | 自用最快；调试 Profile 到期重新自动签名即续 |
+| AGC 内部测试（发布签名正规渠道） | DevEco「构建 → 构建 APP」出 `.app` → AGC 我的项目 → 冲鸭 → 内部测试 → 新建测试上传包 → 添加自己华为账号为测试员 → 手机端 应用市场 → 我的 → 内部测试 → 安装 | 发布签名唯一免线途径；不经过上架审核 |
+| 上架应用市场 | 同上但走提审 | 唯一"任何人点开即装"；壳应用需隐私政策等合规材料 |
 
-升级覆盖：同 `bundleName` + `versionCode` 递增（当前 1000000）直接覆盖安装，preferences（服务地址 / basic auth 凭据）保留。改名只动 label，不动 bundleName——已装设备升级后配置不丢。
+覆盖安装注意：调试证书与发布证书互不相同——同包名跨签名禁止覆盖安装，切换签名体系须先卸载旧版（preferences 清空，服务地址重填一次）。升级前先递增 `versionCode`（当前 1000000）。
 
 ## 图标再生成
 

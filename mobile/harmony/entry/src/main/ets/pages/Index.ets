@@ -16,7 +16,12 @@
 import web_webview from '@ohos.web.webview';
 import { picker } from '@kit.CoreFileKit';
 import { preferences } from '@kit.ArkData';
+import { hilog } from '@kit.PerformanceAnalysisKit';
+import { common } from '@kit.AbilityKit';
 import { Constants } from '../common/Constants';
+
+const LOG_DOMAIN: number = 0x0000;
+const LOG_TAG: string = 'GoduckEntry';
 
 /* nginx basic auth 凭据对话框（customStyle 自绘卡片，视觉与壳层统一） */
 @CustomDialog
@@ -117,6 +122,9 @@ struct Index {
   private pendingAuthConfirms: Array<(user: string, pwd: string) => void> = [];
   private pendingAuthCancels: Array<() => void> = [];
   private lastBackAt: number = 0;
+  /* preferences 实例缓存：一次创建进程内复用（ArkData 同名实例幂等，缓存省去
+     重复解析；修复期顺带全链路 hilog，敏感值只记长度/布尔，不落日志） */
+  private prefs: preferences.Preferences | null = null;
 
   authDialog: CustomDialogController = new CustomDialogController({
     builder: BasicAuthDialog({
@@ -164,65 +172,108 @@ struct Index {
     this.loadAuthCache();
   }
 
-  /* ---- 设备本机持久化（对齐项目 .env 凭据纪律：值只存在于设备本地）---- */
+  /* ---- 设备本机持久化（对齐项目 .env 凭据纪律：值只存在于设备本地）----
+   * 上下文解析链：AppStorage 的 UIAbility context（EntryAbility.onCreate 注入，
+   * 全生命周期稳定）→ 兜底页面宿主 context。原先仅依赖 getHostContext()，
+   * 早期生命周期取不到时被空 catch 静默吞掉——保存从未落盘，重启即回
+   * 首启面板（"断开调试/重启后应用不可用"的根因）。 */
   private getPrefs(): preferences.Preferences | null {
-    try {
-      const ctx = this.getUIContext().getHostContext();
-      if (ctx) {
-        return preferences.getPreferencesSync(ctx, { name: Constants.PREFS_NAME });
-      }
-    } catch (err) {
-      /* 存储不可用：按未配置处理 */
+    if (this.prefs) {
+      return this.prefs;
     }
-    return null;
+    let ctx: common.UIAbilityContext | undefined = AppStorage.get<common.UIAbilityContext>('abilityContext');
+    if (!ctx) {
+      try {
+        ctx = this.getUIContext().getHostContext() as common.UIAbilityContext;
+      } catch (err) {
+        hilog.error(LOG_DOMAIN, LOG_TAG, 'getHostContext failed: %{public}s', `${err}`);
+      }
+    }
+    if (!ctx) {
+      hilog.error(LOG_DOMAIN, LOG_TAG, 'getPrefs: no usable context, persistence disabled');
+      return null;
+    }
+    try {
+      this.prefs = preferences.getPreferencesSync(ctx, { name: Constants.PREFS_NAME });
+      hilog.info(LOG_DOMAIN, LOG_TAG, 'prefs instance ready (%{public}s)', Constants.PREFS_NAME);
+    } catch (err) {
+      hilog.error(LOG_DOMAIN, LOG_TAG, 'getPreferencesSync failed: %{public}s', `${err}`);
+    }
+    return this.prefs;
   }
 
   private loadSavedServerUrl(): string {
     const prefs = this.getPrefs();
-    if (prefs) {
-      try {
-        return prefs.getSync(Constants.KEY_SERVER_URL, '') as string;
-      } catch (err) {
-      }
+    if (!prefs) {
+      return '';
+    }
+    try {
+      const saved = prefs.getSync(Constants.KEY_SERVER_URL, '') as string;
+      hilog.info(LOG_DOMAIN, LOG_TAG, 'load server_url: len=%{public}d', saved.length);
+      return saved;
+    } catch (err) {
+      hilog.error(LOG_DOMAIN, LOG_TAG, 'load server_url failed: %{public}s', `${err}`);
     }
     return '';
   }
 
   private saveServerUrl(url: string): void {
     const prefs = this.getPrefs();
-    if (prefs) {
-      try {
-        prefs.putSync(Constants.KEY_SERVER_URL, url);
-        prefs.flush();
-      } catch (err) {
-      }
+    if (!prefs) {
+      hilog.error(LOG_DOMAIN, LOG_TAG, 'save server_url skipped: no prefs');
+      return;
+    }
+    try {
+      prefs.putSync(Constants.KEY_SERVER_URL, url);
+      prefs
+        .flush()
+        .then(() => {
+          hilog.info(LOG_DOMAIN, LOG_TAG, 'server_url flushed, len=%{public}d', url.length);
+        })
+        .catch((err: Object) => {
+          hilog.error(LOG_DOMAIN, LOG_TAG, 'server_url flush failed: %{public}s', `${err}`);
+        });
+    } catch (err) {
+      hilog.error(LOG_DOMAIN, LOG_TAG, 'server_url put failed: %{public}s', `${err}`);
     }
   }
 
   private loadAuthCache(): void {
     const prefs = this.getPrefs();
-    if (prefs) {
-      try {
-        const user = prefs.getSync(Constants.KEY_AUTH_USER, '') as string;
-        const pwd = prefs.getSync(Constants.KEY_AUTH_PWD, '') as string;
-        if (user.length > 0 && pwd.length > 0) {
-          this.authUser = user;
-          this.authPwd = pwd;
-        }
-      } catch (err) {
+    if (!prefs) {
+      return;
+    }
+    try {
+      const user = prefs.getSync(Constants.KEY_AUTH_USER, '') as string;
+      const pwd = prefs.getSync(Constants.KEY_AUTH_PWD, '') as string;
+      hilog.info(LOG_DOMAIN, LOG_TAG, 'load auth cache: user=%{public}s', user.length > 0 ? 'present' : 'empty');
+      if (user.length > 0 && pwd.length > 0) {
+        this.authUser = user;
+        this.authPwd = pwd;
       }
+    } catch (err) {
+      hilog.error(LOG_DOMAIN, LOG_TAG, 'load auth cache failed: %{public}s', `${err}`);
     }
   }
 
   private saveAuthCache(): void {
     const prefs = this.getPrefs();
-    if (prefs) {
-      try {
-        prefs.putSync(Constants.KEY_AUTH_USER, this.authUser);
-        prefs.putSync(Constants.KEY_AUTH_PWD, this.authPwd);
-        prefs.flush();
-      } catch (err) {
-      }
+    if (!prefs) {
+      return;
+    }
+    try {
+      prefs.putSync(Constants.KEY_AUTH_USER, this.authUser);
+      prefs.putSync(Constants.KEY_AUTH_PWD, this.authPwd);
+      prefs
+        .flush()
+        .then(() => {
+          hilog.info(LOG_DOMAIN, LOG_TAG, 'auth cache flushed: user=%{public}s', this.authUser.length > 0 ? 'present' : 'empty');
+        })
+        .catch((err: Object) => {
+          hilog.error(LOG_DOMAIN, LOG_TAG, 'auth cache flush failed: %{public}s', `${err}`);
+        });
+    } catch (err) {
+      hilog.error(LOG_DOMAIN, LOG_TAG, 'auth cache put failed: %{public}s', `${err}`);
     }
   }
 
@@ -248,10 +299,28 @@ struct Index {
     this.configured = true;
     this.netError = false;
     this.saveServerUrl(url);
+    this.loadServerIntoWeb(0);
+  }
+
+  /* URL → Web 的唯一装载入口（带退避重试）：
+     冷启动 onControllerAttached 阶段 controller 可能尚未完成底层初始化，
+     loadUrl 抛 init error 被吞后恒停 about:blank——深色模式下即"整屏黑"，
+     且无任何页面事件（加载卡/错误卡都不出现）。重试兜底 + 终态失败转
+     netError 错误卡片（可见可重试），绝不再静默黑屏。 */
+  private loadServerIntoWeb(attempt: number): void {
     try {
-      this.controller.loadUrl(url);
+      this.controller.loadUrl(this.serverUrl);
+      hilog.info(LOG_DOMAIN, LOG_TAG, 'loadUrl ok (attempt %{public}d)', attempt);
     } catch (err) {
-      /* 控制器尚未附着：Web 首挂后由 onControllerAttached 补载 */
+      hilog.error(LOG_DOMAIN, LOG_TAG, 'loadUrl failed (attempt %{public}d): %{public}s', `${attempt}`, `${err}`);
+      if (attempt < 4) {
+        setTimeout(() => {
+          this.loadServerIntoWeb(attempt + 1);
+        }, 200 * (attempt + 1));
+      } else {
+        this.showLoading = false;
+        this.netError = true;
+      }
     }
   }
 
@@ -262,7 +331,12 @@ struct Index {
 
   build() {
     Stack({ alignContent: Alignment.Center }) {
-      Web({ src: 'about:blank', controller: this.controller })
+      /* 初次导航由 src 参数直接承载（aboutToAppear 已完成 prefs 读取，首帧
+         build 时 configured/serverUrl 即就绪）：onControllerAttached 内调
+         loadUrl 存在 controller 就绪竞态——调用不抛错也会被静默丢弃，
+         WebView 恒停 about:blank（深色下即整屏黑、无任何页面事件），
+         DevTools 实测复现。src 非 @State，后续状态变化不会重置本导航。 */
+      Web({ src: this.configured && this.serverUrl.length > 0 ? this.serverUrl : 'about:blank', controller: this.controller })
         .width('100%')
         .height('100%')
         .javaScriptAccess(true)
@@ -285,11 +359,19 @@ struct Index {
            （解决系统深色下状态栏与页面上下端色差） */
         .darkMode(WebDarkMode.Auto)
         .onControllerAttached(() => {
+          hilog.info(LOG_DOMAIN, LOG_TAG, 'controller attached, configured=%{public}s', `${this.configured}`);
+          /* 兜底：600ms 后仍停 about:blank（src 初载被异常拦截等罕见情形）才补载 */
           if (this.configured && this.serverUrl.length > 0) {
-            try {
-              this.controller.loadUrl(this.serverUrl);
-            } catch (err) {
-            }
+            setTimeout(() => {
+              try {
+                if (this.controller.getUrl() === 'about:blank') {
+                  hilog.warn(LOG_DOMAIN, LOG_TAG, 'still on about:blank, fallback loadUrl');
+                  this.loadServerIntoWeb(0);
+                }
+              } catch (err) {
+                hilog.error(LOG_DOMAIN, LOG_TAG, 'getUrl check failed: %{public}s', `${err}`);
+              }
+            }, 600);
           }
         })
         .onPageBegin(() => {
@@ -472,11 +554,7 @@ struct Index {
         .margin({ top: 16 })
         .onClick(() => {
           this.netError = false;
-          try {
-            this.controller.loadUrl(this.serverUrl);
-          } catch (err) {
-            this.toast('页面尚未就绪，请稍候重试');
-          }
+          this.loadServerIntoWeb(0);
         })
       Text('更改服务地址')
         .fontSize(13)
